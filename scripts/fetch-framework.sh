@@ -25,5 +25,11 @@ const patched = source
     /      const controller = new AbortController\(\);\n      const timeoutId = request\.timeout && request\.timeout > 0\n        \? setTimeout\(\(\) => controller\.abort\(\), request\.timeout\)\n        : undefined;\n      try \{([\s\S]*?)      \} finally \{\n        if \(timeoutId !== undefined\) \{\n          clearTimeout\(timeoutId\);\n        \}\n      \}/,
     (_, body) => `      const signal = request.timeout && request.timeout > 0\n        ? AbortSignal.timeout(request.timeout)\n        : undefined;\n${body.replace('signal: controller.signal', 'signal').replace(/^  /gm, '')}`.trimEnd()
   );
+if (
+  /NODE_TLS_REJECT_UNAUTHORIZED[^\n]*['"]?0['"]?/.test(patched) ||
+  patched.includes('[HttpClient#(sanitized error message)] Request failed:')
+) {
+  throw new Error('The vendored HTTP client still contains an unsafe patch target.');
+}
 writeFileSync(path, patched);
 NODE

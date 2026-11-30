@@ -13,7 +13,7 @@ const document = z.strictObject({
   id,
   method: z.enum(['virtual', 'collect']).optional(),
   signer_ids: ids,
-  expires_at: z.string().nullable().optional(),
+  expires_at: z.union([z.string(), z.number().finite()]).nullable().optional(),
   copy_receiver_ids: z.array(id).optional(),
   entries: z
     .array(
@@ -64,7 +64,10 @@ const schema = z.strictObject({
           .array(z.enum(['Email', 'Whatsapp']))
           .length(1)
           .optional(),
-        embedded: z.boolean().optional(),
+        embedded: z
+          .union([z.boolean(), z.literal(0), z.literal(1)])
+          .transform(Boolean)
+          .optional(),
       })
     )
     .min(1)
@@ -86,6 +89,26 @@ function parse(input: unknown) {
     new Set(body.documents.map((doc) => doc.id)).size !== body.documents.length
   ) {
     throw new Error('List each envelope signer and document only once.');
+  }
+  const fieldCount = body.documents.reduce(
+    (total, doc) =>
+      total +
+      (doc.entries ?? []).reduce(
+        (documentTotal, entry) => documentTotal + entry.fields.length,
+        0
+      ),
+    0
+  );
+  if (fieldCount > 2000) {
+    throw new Error('An envelope can contain at most 2,000 fields.');
+  }
+  if (
+    body.documents.reduce(
+      (total, doc) => total + (doc.copy_receiver_ids?.length ?? 0),
+      0
+    ) > 100
+  ) {
+    throw new Error('An envelope can contain at most 100 copy recipients.');
   }
   for (const signer of body.signers) {
     const method = signer.verification_method ?? 'Email';
@@ -140,9 +163,20 @@ function parse(input: unknown) {
         );
       }
     }
-    if (doc.expires_at) {
+    if (doc.expires_at === '' || doc.expires_at === 0) {
+      delete doc.expires_at;
+    } else if (doc.expires_at !== undefined && doc.expires_at !== null) {
+      const deadline =
+        typeof doc.expires_at === 'number'
+          ? assinafyValues.toIsoTimestamp(Math.trunc(doc.expires_at))
+          : doc.expires_at;
+      if (!deadline) {
+        throw new Error(
+          `Document ${doc.id} deadline must be a valid date and time.`
+        );
+      }
       doc.expires_at = assinafyValues.toIsoDate({
-        value: doc.expires_at,
+        value: deadline,
         label: `Document ${doc.id} deadline`,
       });
     }

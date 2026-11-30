@@ -100,21 +100,17 @@ describe('Create Document from Template form', () => {
     });
   });
 
-  test('stops after 500 templates and shows nothing for an unknown template', async () => {
+  test('continues past 500 templates to load the selected one', async () => {
     for (let i = 0; i < 10; i++) {
       replyData(otherTemplates(i * 50));
     }
-    await expect(
-      signers.props({ auth: apiKeyAuth as never, template: 'missing' }, ctx)
-    ).resolves.toEqual({});
-    expect(sentRequests()).toHaveLength(10);
-    replyData([]);
-    await expect(
-      editorFields.props(
-        { auth: apiKeyAuth as never, template: 'missing' },
-        ctx
-      )
-    ).resolves.toEqual({});
+    replyData([apiTemplate]);
+    const props = await signers.props(
+      { auth: apiKeyAuth as never, template: 'tpl_1' },
+      ctx
+    );
+    expect(Object.keys(props)).toHaveLength(7);
+    expect(sentRequests()).toHaveLength(11);
   });
 
   test('stays empty until a connection and template are chosen', async () => {

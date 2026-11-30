@@ -375,7 +375,7 @@ describe('Document Signed: polling', () => {
         status: 200,
         message: '',
         data: request.url.endsWith('/activities')
-          ? null
+          ? []
           : [{ ...signedDocument, id: 'doc_a', updated_at: iso(T0 + MINUTE) }],
       },
     }));
@@ -416,6 +416,28 @@ describe('Document Signed: polling', () => {
       stuck: undefined,
       drain: undefined,
     });
+  });
+
+  test('retries a missing activity log before using the document update time', async () => {
+    fakeAssinafy({
+      documents: signedAfterEnable({ count: 1 }),
+      onActivities: () => {
+        throw new HttpError(undefined, {
+          status: 404,
+          responseBody: { message: 'Activities not found' },
+        });
+      },
+    });
+    const store = enabledAt(T0);
+    await expect(poll({ store, now: T0 + 5 * MINUTE })).rejects.toThrow(
+      'HTTP 404'
+    );
+    await expect(poll({ store, now: T0 + 10 * MINUTE })).rejects.toThrow(
+      'HTTP 404'
+    );
+    await expect(poll({ store, now: T0 + 15 * MINUTE })).resolves.toEqual([
+      'doc_0',
+    ]);
   });
 
   test('never treats authorization failures as a completed signature after repeated checks', async () => {

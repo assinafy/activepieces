@@ -127,7 +127,7 @@ describe('requests', () => {
     ).resolves.toEqual([{ id: 'a' }]);
   });
 
-  test('find returns null for 404 and for an empty payload', async () => {
+  test('find returns null only for 404 or an explicit null payload', async () => {
     replyError({
       status: 404,
       body: { status: 404, message: 'Not found', data: null },
@@ -142,7 +142,7 @@ describe('requests', () => {
     replyRaw('');
     await expect(
       client.find({ method: HttpMethod.GET, path: '/x' })
-    ).resolves.toBeNull();
+    ).rejects.toThrow('Assinafy returned an empty response.');
     replyData({ id: 'a' });
     await expect(
       client.find({ method: HttpMethod.GET, path: '/x' })

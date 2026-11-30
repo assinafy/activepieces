@@ -29,7 +29,7 @@ async function findTemplate({
       method: HttpMethod.GET,
       path: await client.accountPath('/templates'),
     },
-    maxItems: MAX_TEMPLATES,
+    maxItems: Number.MAX_SAFE_INTEGER,
     until: (template) => template.id === templateId,
   });
   return templates.find((template) => template.id === templateId);
@@ -350,7 +350,5 @@ export const createDocumentFromTemplate = createAction({
     return assinafyFormat.document(document);
   },
 });
-
-const MAX_TEMPLATES = 500;
 
 type TemplateRole = NonNullable<ApiTemplate['roles']>[number];

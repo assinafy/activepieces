@@ -479,6 +479,26 @@ describe('resolve', () => {
     ).rejects.toThrow('HTTP 503');
   });
 
+  test('reuses a WhatsApp-only signer that another run created at the same moment', async () => {
+    replyData([]);
+    replyError({ status: 409, body: { message: 'Signer already exists' } });
+    replyData([
+      {
+        ...apiSigner,
+        id: 'sig_whatsapp_race',
+        email: null,
+        full_name: 'New Person',
+        whatsapp_phone_number: '+5548999990000',
+      },
+    ]);
+    await expect(
+      resolve({
+        fullName: 'New Person',
+        whatsapp: '+5548999990000',
+      })
+    ).resolves.toMatchObject({ id: 'sig_whatsapp_race' });
+  });
+
   test('validates the concurrent winner before reusing it and adds a missing phone', async () => {
     replyData([]);
     replyError({ status: 400, body: { message: 'Email already exists' } });

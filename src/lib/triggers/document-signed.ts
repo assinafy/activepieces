@@ -36,7 +36,7 @@ async function completedAt({
   canRead: () => boolean;
 }): Promise<{ at: number | undefined } | undefined> {
   while (canRead()) {
-    const response = await client.find<unknown>({
+    const response = await client.list<unknown>({
       method: HttpMethod.GET,
       path: `/documents/${encodeURIComponent(document.id)}/activities`,
       queryParams: {
@@ -44,9 +44,7 @@ async function completedAt({
         'per-page': assinafyConstants.pageSize,
       },
     });
-    const activities = Array.isArray(response)
-      ? response.filter(assinafyValues.isRecord)
-      : [];
+    const activities = response.filter(assinafyValues.isRecord);
     const latest = (event: string) =>
       Math.max(
         0,

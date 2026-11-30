@@ -59,6 +59,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check bundled licenses
+        run: npm run licenses && git diff --exit-code -- LICENSE
+
       - name: Build the piece
         run: npm run build
 

@@ -1,6 +1,6 @@
 # Assinafy para Activepieces
 
-`@assinafy/piece-assinafy` conecta o [Activepieces](https://www.activepieces.com) à [Assinafy](https://www.assinafy.com.br) para upload de PDFs, geração por modelo, convites por e-mail/WhatsApp, verificação biométrica, assinaturas com certificado ICP-Brasil A1/A3, gestão do ciclo de contratos, download e webhooks. A referência oficial é [api.assinafy.com.br/v1/docs](https://api.assinafy.com.br/v1/docs).
+`@assinafy/piece-assinafy` conecta o [Activepieces](https://www.activepieces.com) à [Assinafy](https://www.assinafy.com.br) para upload de documentos, geração por modelo, convites por e-mail/WhatsApp, verificação biométrica, assinaturas com certificado ICP-Brasil A1/A3, envelopes, assinatura incorporada, gestão do ciclo de contratos, download e webhooks. A referência oficial é [api.assinafy.com.br/v1/docs](https://api.assinafy.com.br/v1/docs).
 
 ## Instalação e conexão
 
@@ -39,7 +39,7 @@ As chaves abaixo são usadas no mapeamento. Os caminhos são relativos à URL-ba
 
 | Ação | Entradas | Requisição para a Assinafy |
 |---|---|---|
-| Upload Document | `file`, `name?` | `POST /accounts/{accountId}/documents`; multipart `file` com bytes e nome do PDF, máximo 25 MB |
+| Upload Document | `file`, `name?` | `POST /accounts/{accountId}/documents`; `file` multipart em PDF, DOC, DOCX ou ODT, máximo 25 MB |
 | Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic","notification_methods":["Email|Whatsapp"],"step":1,"embedded":false}],"message":"…","expires_at":"ISO-8601","copy_receivers":["signer-id"]}` |
 | Create Document from Template | `template`, `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"]}` |
 | Get Document | `document` | `GET /documents/{documentId}` |
@@ -57,11 +57,11 @@ As chaves abaixo são usadas no mapeamento. Os caminhos são relativos à URL-ba
 | Set Contract Terms | `document`, `terms` | `PUT /accounts/{accountId}/documents/{documentId}/contract`; corpo é `terms` validado abaixo |
 | Renew Contract | `document`, `renewal` | `POST /accounts/{accountId}/documents/{documentId}/contract/renew`; `{"term":1,"end_date":"YYYY-MM-DD","value":0|null,"updated_at":"ISO-8601"}`; `term` ou `end_date` obrigatório |
 | Terminate Contract | `document`, `reason?`, `updated_at?` | `POST /accounts/{accountId}/documents/{documentId}/contract/terminate`; `{"reason":"…"|null,"updated_at":"ISO-8601"}` |
-| Custom API Call | método/URL/query/headers/body do framework, `followRedirects=false` | Qualquer caminho da Assinafy. Credenciais são recusadas para outra origem; assignments com certificado são pré-validadas. Retorna `{status,headers,body}` bruto. |
+| Custom API Call | método/URL/query/headers/body do framework, `followRedirects=false` | Qualquer caminho da Assinafy exceto criação de chave de API. Credenciais são recusadas para outra origem; assignments com certificado são pré-validadas. Retorna `{status,headers,body}` bruto. |
 
 Linhas de Request Signatures usam `{full_name?,email?,whatsapp?,government_id?,verification?,step?,embedded?}`; destinatários de cópia usam `{email,full_name?}`. Chaves dos papéis do template ficam em `signers`, e `field_{fieldId}` em `editor_fields`.
 
-Prazos devem estar ao menos uma hora no futuro. `YYYY-MM-DD` significa 23:59 UTC; data/hora sem fuso usa UTC. Limites são inteiros 1–100. PDFs têm no máximo 2.000 páginas. Update Signer mantém campos vazios; use Custom API Call com `null` explícito onde a API permitir limpar.
+Prazos devem estar ao menos uma hora no futuro. `YYYY-MM-DD` significa 23:59 UTC; data/hora sem fuso usa UTC. Limites são inteiros 1–100. Arquivos PDF, DOC, DOCX e ODT têm no máximo 2.000 páginas. Update Signer mantém campos vazios; use Custom API Call com `null` explícito onde a API permitir limpar.
 
 ## Contratos completos de resposta
 
@@ -114,13 +114,26 @@ Para incorporar a assinatura: configure uma origem permitida → envie `embedded
 
 ```text
 EnvelopeInput = {name,message?:string|null,max_total_credits?:number>=0,signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean}],documents:[EnvelopeDocumentInput]}
-EnvelopeDocumentInput = {id,signer_ids:[id],method?:virtual|collect,entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}],expires_at?:ISO-string|null,copy_receiver_ids?:[id]}
+EnvelopeDocumentInput = {id,signer_ids:[id],method?:virtual|collect,entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}],expires_at?:ISO-string|segundos-Unix|null,copy_receiver_ids?:[id]}
 Envelope = {resource?,id,name,message,documents:[{id,position,name,status,artifacts:{artifactName:url},signers:[{id,full_name,email,whatsapp_phone_number,completed,signed_at}]}],counts:{status:count}|null,signing_urls:[{signer_id,url:string|null,embedded:boolean}],created_at}
 ```
 
 São 1–20 documentos e 1–20 signatários únicos, todos associados a algum documento; não há etapas. Certificado exige um signatário sozinho por documento virtual. Campos collect pertencem exatamente aos signatários do documento, em coordenadas de página a 150 DPI. Envelopes exigem a funcionalidade no plano. Consulte estimativa e `max_total_credits`; custos variam por workspace. Consulte `assignment.signers[].notification_history` por Custom API Call para confirmar entrega.
 
-Estimativa, alteração da ordem/nome/mensagem, adição/remoção de documentos, lembretes, atividades, exclusão de envelope fechado e gestão de origens usam **Custom API Call**. Os caminhos, corpos e respostas completos estão na [referência de operações adicionais](README.md#envelopes-and-embedded-signing). Desative sempre `followRedirects`.
+Operações adicionais usam **Custom API Call**, sempre com `followRedirects=false`. `E` é `/accounts/{accountId}/envelopes`; `O` é `/accounts/{accountId}/embed-origins`; as respostas preservam `{status,headers,body:{status,message,data}}`.
+
+| Operação | Método/caminho e corpo completo | `data` |
+|---|---|---|
+| Estimar envelope | `POST E/estimate-cost`, `EnvelopeInput` | `CostEstimate`; não envia nem cobra |
+| Renomear/reordenar | `PATCH E/{id}`, `{name?,message?:string|null,document_ids?:[todos-os-ids-atuais]}` | `Envelope` |
+| Adicionar documento | `POST E/{id}/documents`, `EnvelopeDocumentInput` e `max_total_credits?` | `Envelope`; somente signatários existentes |
+| Remover documento | `DELETE E/{id}/documents/{documentId}`, sem corpo | `Envelope`; o documento removido é cancelado |
+| Lembrar signatário | `PUT E/{id}/signers/{signerId}/resend`, sem corpo | `{is_sent,envelope_id,signer_id}` |
+| Atividades | `GET E/{id}/activities?page=1&per-page=50`, sem corpo | `[DocumentActivity + {document_id,document_name}]` |
+| Excluir envelope | `DELETE E/{id}`, sem corpo, após todos os documentos fecharem | `[]`; documentos permanecem |
+| Origens permitidas | `GET O`; `POST O` ou `PUT O/{originId}` com `{origin:"https://app.example.com"}`; `DELETE O/{originId}` | lista/objeto `{id,origin,created_at}`; exclusão `[]` |
+
+`CostEstimate = {documents,credits,needs_extra_document,extra_document_cost,total_credits,breakdown:[{code,name,cost,quantity,unit_cost}],document_balance,credit_balance,has_sufficient_resources,blocking_reason,message}`. `DocumentActivity = {id,event,message,payload:object|array|null,origin:{ip,"user-agent"}|null,created_at}`.
 
 ## Gatilhos e payloads de webhook
 
@@ -128,7 +141,7 @@ Estimativa, alteração da ordem/nome/mensagem, adição/remoção de documentos
 
 **New Event (Instant)** registra `/accounts/{accountId}/webhooks/endpoints` (uma vaga, até três em planos pagos) ou usa subscriptions legadas quando a listagem retorna 404. Guarda token aleatório na URL e segredo Standard Webhooks `whsec_…`, valida `webhook-id`, `webhook-timestamp`, HMAC-SHA256 do corpo bruto e tolerância de cinco minutos, deduplica por webhook/body ID e remove apenas seu endpoint. **Replace Existing Webhook** reutiliza o endpoint mais antigo quando não há vaga.
 
-Eventos: `document_ready`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
+Eventos: `document_ready`, `document_expiring`, `document_expired`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `signature_reminder_sent`, `signature_request_delivery_failed`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
 
 ```text
 Corpo = {id,event,message,payload,origin,created_at,subject,object,account_id}; datas do corpo são segundos Unix.

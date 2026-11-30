@@ -1,6 +1,6 @@
 # Assinafy for Activepieces
 
-`@assinafy/piece-assinafy` connects [Activepieces](https://www.activepieces.com) to [Assinafy](https://www.assinafy.com.br) for PDF upload, template generation, email/WhatsApp invitations, biometric identity verification, ICP-Brasil A1/A3 certificate signatures, envelopes, embedded signing, contract lifecycle management, signed-file download and webhooks. The authoritative API reference is [api.assinafy.com.br/v1/docs](https://api.assinafy.com.br/v1/docs).
+`@assinafy/piece-assinafy` connects [Activepieces](https://www.activepieces.com) to [Assinafy](https://www.assinafy.com.br) for document upload, template generation, email/WhatsApp invitations, biometric identity verification, ICP-Brasil A1/A3 certificate signatures, envelopes, embedded signing, contract lifecycle management, signed-file download and webhooks. The authoritative API reference is [api.assinafy.com.br/v1/docs](https://api.assinafy.com.br/v1/docs).
 
 ## Install and connect
 
@@ -39,7 +39,7 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 
 | Action | Inputs | Assinafy request |
 |---|---|---|
-| Upload Document | `file`, `name?` | `POST /accounts/{accountId}/documents`; multipart `file` containing PDF bytes and filename, max 25 MB |
+| Upload Document | `file`, `name?` | `POST /accounts/{accountId}/documents`; multipart PDF, DOC, DOCX or ODT `file`, max 25 MB |
 | Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic","notification_methods":["Email|Whatsapp"],"step":1,"embedded":false}],"message":"…","expires_at":"ISO-8601","copy_receivers":["signer-id"]}` |
 | Create Document from Template | `template`, dynamic `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"]}` |
 | Get Document | `document` | `GET /documents/{documentId}` |
@@ -63,11 +63,11 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Cancel Envelope | `envelope` ID | `PUT /accounts/{accountId}/envelopes/{envelopeId}/cancel`; no body; notifies recipients of documents it cancels |
 | Download Envelope | `envelope` ID, `file_type`, `file_name?` | `GET /accounts/{accountId}/envelopes/{envelopeId}/download/{artifactName}`; ZIP containing documents with the requested artifact |
 | Create Embed Session | `document`, `signer` | `GET /documents/{documentId}`, then `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`; no body |
-| Custom API Call | framework method/URL/query/headers/body, `followRedirects=false` | Any Assinafy path. Credentials are rejected for off-origin URLs; certificate assignments are preflighted. Returns raw `{status,headers,body}`. |
+| Custom API Call | framework method/URL/query/headers/body, `followRedirects=false` | Any Assinafy path except API-key creation. Credentials are rejected for off-origin URLs; certificate assignments are preflighted. Returns raw `{status,headers,body}`. |
 
 Request Signatures rows use `{full_name?,email?,whatsapp?,government_id?,verification?,step?,embedded?}`; copy-recipient rows use `{email,full_name?}`. Template role keys belong in `signers`, and `field_{fieldId}` keys belong in `editor_fields`.
 
-Deadlines must be at least one hour ahead. `YYYY-MM-DD` means 23:59 UTC; unzoned datetimes mean UTC. Limits are integers 1–100. Uploads are PDF, max 2,000 pages. Update Signer leaves empty fields unchanged; use Custom API Call with an explicit `null` where the API permits clearing.
+Deadlines must be at least one hour ahead. `YYYY-MM-DD` means 23:59 UTC; unzoned datetimes mean UTC. Limits are integers 1–100. Uploads are PDF, DOC, DOCX or ODT, max 2,000 pages. Update Signer leaves empty fields unchanged; use Custom API Call with an explicit `null` where the API permits clearing.
 
 ## Complete response contracts
 
@@ -111,7 +111,7 @@ Embedded flow: configure an allowed origin in Assinafy → set `embedded: true` 
 
 ```text
 EnvelopeInput = {name, message?:string|null, max_total_credits?:number>=0, signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean}], documents:[EnvelopeDocumentInput]}
-EnvelopeDocumentInput = {id, signer_ids:[id], method?:virtual|collect, entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}], expires_at?:ISO-string|null, copy_receiver_ids?:[id]}
+EnvelopeDocumentInput = {id, signer_ids:[id], method?:virtual|collect, entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}], expires_at?:ISO-string|Unix-seconds|null, copy_receiver_ids?:[id]}
 Envelope = {resource?,id,name,message,documents:[{id,position,name,status,artifacts:{artifactName:url},signers:[{id,full_name,email,whatsapp_phone_number,completed,signed_at}]}],counts:{status:count}|null,signing_urls:[{signer_id,url:string|null,embedded:boolean}],created_at}
 Cancel Envelope = [{id,status,cancelled:boolean}]
 Download Envelope = {file,file_name,file_type,size_bytes,envelope_id}
@@ -141,7 +141,7 @@ Additional operations use **Custom API Call**, with `followRedirects=false` and 
 
 **New Event (Instant)** registers `/accounts/{accountId}/webhooks/endpoints` (one slot, up to three on paid plans), or falls back to the legacy subscription endpoints when endpoint listing returns 404. It stores a random URL token and Standard Webhooks `whsec_…` secret, verifies `webhook-id`, `webhook-timestamp`, raw-body HMAC-SHA256 and a five-minute tolerance, dedupes by webhook ID/body ID, and deletes only its own endpoint on disable. **Replace Existing Webhook** reuses the oldest endpoint when slots are full.
 
-Selectable events: `document_ready`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
+Selectable events: `document_ready`, `document_expiring`, `document_expired`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `signature_reminder_sent`, `signature_request_delivery_failed`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
 
 Incoming body and complete flattened output:
 

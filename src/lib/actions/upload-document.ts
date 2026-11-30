@@ -26,11 +26,12 @@ export const uploadDocument = createAction({
   name: 'upload_document',
   classification: 'WRITE',
   displayName: 'Upload Document',
-  description: 'Uploads a PDF to Assinafy so you can request signatures on it.',
+  description:
+    'Uploads a PDF, DOC, DOCX or ODT file to Assinafy so you can request signatures on it.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Upload a PDF (up to 25 MB) to the Assinafy workspace as the first step before Request Signatures; to generate a document from a saved template use Create Document from Template instead. Each call creates a new document, so retries create duplicates.',
+      'Upload a PDF, DOC, DOCX or ODT file (up to 25 MB) to the Assinafy workspace as the first step before Request Signatures; to generate a document from a saved template use Create Document from Template instead. Each call creates a new document, so retries create duplicates.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.document,
@@ -38,7 +39,7 @@ export const uploadDocument = createAction({
     file: Property.File({
       displayName: 'File',
       description:
-        'The PDF to upload, up to 25 MB. Use a file from a previous step, a public URL or a base64 data URL.',
+        'The PDF, DOC, DOCX or ODT file to upload, up to 25 MB. Use a file from a previous step, a public URL or a base64 data URL.',
       required: true,
     }),
     name: Property.ShortText({

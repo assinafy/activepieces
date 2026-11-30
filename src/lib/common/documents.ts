@@ -47,7 +47,7 @@ async function waitUntilProcessed({
   });
   if (PROCESSING.includes(document.status ?? '')) {
     throw new Error(
-      'Assinafy is still receiving the file of this document. Try again in a minute.'
+      'Assinafy is still processing this document. Try again in a minute.'
     );
   }
   if (document.status === 'failed') {
@@ -60,7 +60,7 @@ async function waitUntilProcessed({
   return document;
 }
 
-const PROCESSING = ['uploading'];
+const PROCESSING = ['uploading', 'uploaded', 'metadata_processing'];
 const PROCESSING_CHECKS = 15;
 const PROCESSING_CHECK_MS = 2000;
 

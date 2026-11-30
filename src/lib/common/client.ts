@@ -146,9 +146,17 @@ async function callOptional<T>({
     }
     throw error;
   }
-  return assinafyValues.isRecord(response.body)
-    ? (response.body.data ?? null)
-    : null;
+  if (
+    !assinafyValues.isRecord(response.body) ||
+    !Object.hasOwn(response.body, 'data') ||
+    response.body['data'] === undefined
+  ) {
+    throw new AssinafyApiError({
+      status: 502,
+      message: 'Assinafy returned an empty response.',
+    });
+  }
+  return (response.body['data'] as T | null) ?? null;
 }
 
 async function callList<T>({

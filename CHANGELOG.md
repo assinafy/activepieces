@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add signing-deadline, reminder and delivery-failure webhook events, and describe PDF, DOC, DOCX and ODT uploads.
+- Recover concurrent WhatsApp-only signer creation and find selected templates beyond the first 500 results.
+- Reject malformed optional API responses, retry missing signing activity logs, wait through document metadata processing and validate current envelope deadline, embedded, field and copy-recipient limits before sending.
+- Prevent Custom API Call from creating API keys while accepting its safe default base URL.
+
 ## 0.2.5
 
 - Add Create Envelope, Find Envelopes, Get Envelope, Cancel Envelope and Download Envelope, with shared signer, document, method and deadline validation.

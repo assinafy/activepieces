@@ -36,6 +36,10 @@ import { assinafyOutputSchemas } from '../src/lib/output-schemas';
 import { ApiDocument, ApiTemplate } from '../src/lib/common/format';
 import { assinafyConstants } from '../src/lib/common/constants';
 import { assinafyDocuments } from '../src/lib/common/documents';
+import { createEnvelope } from '../src/lib/actions/create-envelope';
+import { getEnvelope } from '../src/lib/actions/get-envelope';
+import { cancelEnvelope } from '../src/lib/actions/cancel-envelope';
+import { createEmbedSession } from '../src/lib/actions/create-embed-session';
 import { memoryStore } from './helpers';
 import { samplePdf } from './live-helpers';
 
@@ -56,9 +60,9 @@ vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
       if (response?.status !== 429 || attempt === 6) {
         throw error;
       }
-      const seconds = Number(
-        /(\d+) seconds?/.exec(JSON.stringify(response.body))?.[1] ?? 30
-      );
+      const delay = /(\d+) seconds?/.exec(JSON.stringify(response.body));
+      if (!delay) throw error;
+      const seconds = Number(delay[1]);
       await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
     }
   }
@@ -68,10 +72,25 @@ vi.setConfig({ testTimeout: 15 * 60_000, hookTimeout: 15 * 60_000 });
 const describedKeys = (schema: OutputSchema) =>
   schema.fields.map((field) => field.value ?? field.key);
 
+const isDailyEmailLimit = (error: unknown) =>
+  error instanceof AssinafyApiError &&
+  error.status === 429 &&
+  /FreePlanEmailLimit|limite diário de e-mails/i.test(error.message);
+
 const env = process.env;
 const enabled = env['ASSINAFY_LIVE'] === '1';
 const production = env['ASSINAFY_LIVE_PRODUCTION'] === '1';
 const runId = Date.now().toString(36);
+const liveEmail = (slot = 1) => {
+  const name = slot === 1 ? 'ASSINAFY_LIVE_EMAIL' : 'ASSINAFY_LIVE_EMAIL_2';
+  const value = env[name];
+  if (production && !value) {
+    throw new Error(`${name} is required for production live tests.`);
+  }
+  if (!value) return `ap-live-${slot}-${runId}@example.com`;
+  const at = value.lastIndexOf('@');
+  return `${value.slice(0, at)}+activepieces-${slot}-${runId}${value.slice(at)}`;
+};
 const auth = {
   type: AppConnectionType.CUSTOM_AUTH,
   props: {
@@ -112,6 +131,7 @@ describe.skipIf(!enabled)(
     const client = assinafyApi.forAuth(auth as AssinafyAuthValue);
     let documentId: string | undefined;
     let signerId: string | undefined;
+    let dailyEmailLimitReached = false;
     const extraDocumentIds = new Set<string>();
     const extraSignerIds = new Set<string>();
 
@@ -125,12 +145,29 @@ describe.skipIf(!enabled)(
       if (documentId) extraDocumentIds.add(documentId);
       if (signerId) extraSignerIds.add(signerId);
       for (const id of extraDocumentIds) {
-        await client
-          .request({
+        try {
+          await assinafyDocuments.waitWhile({
+            client,
+            documentId: id,
+            pending: (document) =>
+              [
+                'uploading',
+                'uploaded',
+                'metadata_processing',
+                'certificating',
+              ].includes(document.status ?? ''),
+            checks: 60,
+            intervalMs: 2000,
+          });
+          await client.request({
             method: HttpMethod.DELETE,
             path: `/documents/${id}`,
-          })
-          .catch((error: unknown) => failures.push(error));
+          });
+        } catch (error) {
+          if (!(error instanceof AssinafyApiError) || error.status !== 404) {
+            failures.push(error);
+          }
+        }
       }
       for (const id of extraSignerIds) {
         await client
@@ -260,7 +297,7 @@ describe.skipIf(!enabled)(
     }, 30_000);
 
     test('creates, finds and updates a signer', async () => {
-      const email = `ap-live-${runId}@example.com`;
+      const email = liveEmail();
       const created = (await createSigner.run(
         liveContext({ props: { full_name: `Live ${runId}`, email } }).ctx
       )) as { id: string };
@@ -362,7 +399,7 @@ describe.skipIf(!enabled)(
         );
         expect(
           Object.keys(roleInputs).every((key) =>
-            /^(email|whatsapp|name|cpf|verification|step)_/.test(key)
+            /^(email|whatsapp|name|cpf|verification|step|embedded)_/.test(key)
           )
         ).toBe(true);
         expect(
@@ -441,7 +478,7 @@ describe.skipIf(!enabled)(
 
     test.skipIf(!production)(
       'tracks, finds, reads, amends, renews and terminates only the temporary contract',
-      async () => {
+      async (testContext) => {
         expect(documentId).toBeDefined();
         const run = (props: Record<string, unknown>) =>
           liveContext({ props }).ctx;
@@ -581,8 +618,8 @@ describe.skipIf(!enabled)(
 
     test.skipIf(env['ASSINAFY_LIVE_SEND'] !== '1')(
       'creates assignments for every method with the tested signer in an inactive second step',
-      async () => {
-        const email = `ap-method-${runId}@example.com`;
+      async (testContext) => {
+        const email = liveEmail(2);
         const featureSigner = await client.request<{ id: string }>({
           method: HttpMethod.POST,
           path: await client.accountPath('/signers'),
@@ -615,7 +652,7 @@ describe.skipIf(!enabled)(
                 props: {
                   document: uploaded.id,
                   signers: [
-                    { email: `ap-live-${runId}@example.com`, step: 1 },
+                    { email: liveEmail(), step: 1, embedded: true },
                     {
                       email,
                       whatsapp: '+5548999990000',
@@ -642,6 +679,10 @@ describe.skipIf(!enabled)(
           } catch (error) {
             if (env['ASSINAFY_LIVE_REQUIRE_PAID_METHODS'] === '1') throw error;
             expect(error).toBeInstanceOf(AssinafyApiError);
+            if (isDailyEmailLimit(error)) {
+              dailyEmailLimitReached = true;
+              testContext.skip('The workspace daily email limit is exhausted.');
+            }
             expect((error as AssinafyApiError).status).toBe(403);
             expect((error as Error).message).toMatch(
               /plano|certificado|disponível|identidade|biometr/i
@@ -657,6 +698,9 @@ describe.skipIf(!enabled)(
     test.skipIf(env['ASSINAFY_LIVE_SEND'] !== '1')(
       'creates and sends a document from a ready template',
       async (testContext) => {
+        if (dailyEmailLimitReached) {
+          testContext.skip('The workspace daily email limit is exhausted.');
+        }
         const templates = await client.list<ApiTemplate>({
           method: HttpMethod.GET,
           path: await client.accountPath('/templates'),
@@ -702,7 +746,7 @@ describe.skipIf(!enabled)(
             path: await client.accountPath('/signers'),
             body: {
               full_name: `Live ${runId}`,
-              email: `ap-live-${runId}@example.com`,
+              email: liveEmail(),
             },
           });
           extraSignerIds.add(signer.id);
@@ -712,8 +756,9 @@ describe.skipIf(!enabled)(
             props: {
               template: template!.id,
               signers: {
-                [`email_${role.id}`]: `ap-live-${runId}@example.com`,
+                [`email_${role.id}`]: liveEmail(),
                 [`name_${role.id}`]: `Live ${runId}`,
+                [`embedded_${role.id}`]: true,
               },
               editor_fields: fields,
               document_name: `ap-template-${runId}.pdf`,
@@ -725,25 +770,35 @@ describe.skipIf(!enabled)(
         expect(Object.keys(document)).toEqual(
           describedKeys(assinafyOutputSchemas.document)
         );
-        await vi.waitFor(
-          async () => {
-            const current = (await getDocument.run(
-              liveContext({
-                props: { document: document.id },
-              }).ctx
-            )) as { assignment_id: string | null; status: string };
-            expect(current.assignment_id).toBeTruthy();
-            expect(current.status).toBe('pending_signature');
-          },
-          { timeout: 30_000, interval: 1000 }
-        );
+        try {
+          await vi.waitFor(
+            async () => {
+              const current = (await getDocument.run(
+                liveContext({
+                  props: { document: document.id },
+                }).ctx
+              )) as { assignment_id: string | null; status: string };
+              expect(current.assignment_id).toBeTruthy();
+              expect(current.status).toBe('pending_signature');
+            },
+            { timeout: 120_000, interval: 1000 }
+          );
+        } catch (error) {
+          if (dailyEmailLimitReached) {
+            testContext.skip('The workspace daily email limit is exhausted.');
+          }
+          throw error;
+        }
       },
-      40_000
+      130_000
     );
 
     test.skipIf(env['ASSINAFY_LIVE_SEND'] !== '1')(
-      'sends the document for signature and moves the deadline',
-      async () => {
+      'creates the signature request and moves the deadline',
+      async (testContext) => {
+        if (dailyEmailLimitReached) {
+          testContext.skip('The workspace daily email limit is exhausted.');
+        }
         expect(documentId).toBeDefined();
         const sent = await requestSignatures.run(
           liveContext({
@@ -751,8 +806,9 @@ describe.skipIf(!enabled)(
               document: documentId,
               signers: [
                 {
-                  email: `ap-live-${runId}@example.com`,
+                  email: liveEmail(),
                   full_name: `Live ${runId}`,
+                  embedded: true,
                 },
               ],
               message: 'Automated integration test, please ignore.',
@@ -773,16 +829,22 @@ describe.skipIf(!enabled)(
         expect(signerOptions.options.map((option) => option.value)).toContain(
           signerId
         );
-        const resent = await resendSignatureRequest.run(
-          liveContext({ props: { document: documentId, signer: signerId } }).ctx
-        );
-        expect(resent).toMatchObject({
-          document_id: documentId,
-          signer_id: signerId,
-        });
-        expect(Object.keys(resent as object)).toEqual(
-          describedKeys(assinafyOutputSchemas.resend)
-        );
+        try {
+          const resent = await resendSignatureRequest.run(
+            liveContext({ props: { document: documentId, signer: signerId } })
+              .ctx
+          );
+          expect(resent).toMatchObject({
+            document_id: documentId,
+            signer_id: signerId,
+          });
+          expect(Object.keys(resent as object)).toEqual(
+            describedKeys(assinafyOutputSchemas.resend)
+          );
+        } catch (error) {
+          if (!isDailyEmailLimit(error)) throw error;
+          dailyEmailLimitReached = true;
+        }
 
         const events = (
           await client.list<{ event?: string }>({
@@ -809,6 +871,96 @@ describe.skipIf(!enabled)(
         );
         documentId = undefined;
       }
+    );
+
+    test.skipIf(env['ASSINAFY_LIVE_SEND'] !== '1')(
+      'creates, reads, embeds, cancels and deletes an email-only envelope',
+      async (testContext) => {
+        if (dailyEmailLimitReached) {
+          testContext.skip('The workspace daily email limit is exhausted.');
+        }
+        expect(signerId).toBeDefined();
+        const documentIds: string[] = [];
+        let envelopeId: string | undefined;
+        try {
+          for (let index = 1; index <= 2; index++) {
+            const uploaded = (await uploadDocument.run(
+              liveContext({
+                props: {
+                  file: new ApFile(
+                    `ap-envelope-${index}-${runId}.pdf`,
+                    samplePdf(),
+                    'pdf'
+                  ),
+                },
+              }).ctx
+            )) as { id: string };
+            documentIds.push(uploaded.id);
+            extraDocumentIds.add(uploaded.id);
+            await assinafyDocuments.waitUntilProcessed({
+              client,
+              documentId: uploaded.id,
+            });
+          }
+          const created = (await createEnvelope.run(
+            liveContext({
+              props: {
+                envelope: {
+                  name: `Activepieces envelope ${runId}`,
+                  signers: [
+                    {
+                      id: signerId,
+                      verification_method: 'Email',
+                      notification_methods: ['Email'],
+                      embedded: true,
+                    },
+                  ],
+                  documents: documentIds.map((id) => ({
+                    id,
+                    signer_ids: [signerId],
+                  })),
+                },
+              },
+            }).ctx
+          )) as { id: string; documents: { id: string }[] };
+          envelopeId = created.id;
+          expect(created.documents.map((document) => document.id)).toEqual(
+            documentIds
+          );
+          await expect(
+            getEnvelope.run(
+              liveContext({ props: { envelope: envelopeId } }).ctx
+            )
+          ).resolves.toMatchObject({ id: envelopeId });
+          await expect(
+            createEmbedSession.run(
+              liveContext({
+                props: { document: documentIds[0], signer: signerId },
+              }).ctx
+            )
+          ).resolves.toMatchObject({
+            url: expect.stringMatching(/^https:/),
+            expires_at: expect.any(String),
+          });
+          const cancelled = (await cancelEnvelope.run(
+            liveContext({ props: { envelope: envelopeId } }).ctx
+          )) as { id: string; cancelled: boolean }[];
+          expect(cancelled.map(({ id }) => id)).toEqual(documentIds);
+          expect(cancelled.every(({ cancelled: value }) => value)).toBe(true);
+        } finally {
+          if (envelopeId) {
+            await client.request({
+              method: HttpMethod.PUT,
+              path: await client.accountPath(`/envelopes/${envelopeId}/cancel`),
+            });
+            await client.request({
+              method: HttpMethod.DELETE,
+              path: await client.accountPath(`/envelopes/${envelopeId}`),
+            });
+          }
+        }
+      },
+      60_000
     );
 
     test.skipIf(env['ASSINAFY_LIVE_WEBHOOK'] !== '1')(

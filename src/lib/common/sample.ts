@@ -61,6 +61,12 @@ const account = {
   id: SAMPLE_DOCUMENT.account_id,
   name: 'Example Workspace',
 };
+const document = {
+  type: 'Document',
+  id: SAMPLE_DOCUMENT.id,
+  name: SAMPLE_DOCUMENT.name,
+  account_id: SAMPLE_DOCUMENT.account_id,
+};
 const signerName = { signer_full_name: signer.full_name };
 const userName = { user_name: user.name };
 const endDate = { end_date: '2027-10-31' };
@@ -77,6 +83,18 @@ const eventPayloads: Record<string, Record<string, unknown>> = {
     signer_email: signer.email,
     signer_whatsapp_phone_number: null,
     notification_method: 'Email',
+  },
+  signature_reminder_sent: {
+    ...signerName,
+    signer_email: signer.email,
+    signer_whatsapp_phone_number: null,
+    notification_method: 'email',
+  },
+  signature_request_delivery_failed: {
+    ...signerName,
+    signer_email: signer.email,
+    signer_whatsapp_phone_number: '+5548999990000',
+    notification_method: 'whatsapp',
   },
   signer_created: signerName,
   signer_email_verified: { ...signerName, signer_email: signer.email },
@@ -159,7 +177,7 @@ const eventPayloads: Record<string, Record<string, unknown>> = {
 };
 
 function sampleEvent(event: string) {
-  const subject = [
+  const accountEvents = [
     'document_ready',
     'document_processing_failed',
     'template_processing_failed',
@@ -167,21 +185,25 @@ function sampleEvent(event: string) {
     'document_contract_expiring',
     'document_contract_expired',
     'document_contract_amended',
-  ].includes(event)
+  ];
+  const documentEvents = [
+    'document_expiring',
+    'document_expired',
+    'signature_reminder_sent',
+  ];
+  const subject = accountEvents.includes(event)
     ? account
-    : event.startsWith('signer_') && event !== 'signer_created'
-      ? signer
-      : user;
+    : documentEvents.includes(event)
+      ? document
+      : (event.startsWith('signer_') && event !== 'signer_created') ||
+          event === 'signature_request_delivery_failed'
+        ? signer
+        : user;
   const object = event.startsWith('template_')
     ? { type: 'Template', id: 'template_example', name: 'Service agreement' }
     : event === 'signer_created'
       ? signer
-      : {
-          type: 'Document',
-          id: SAMPLE_DOCUMENT.id,
-          name: SAMPLE_DOCUMENT.name,
-          account_id: SAMPLE_DOCUMENT.account_id,
-        };
+      : document;
   const output = assinafyFormat.event({
     event: {
       id: 4821,
@@ -195,7 +217,10 @@ function sampleEvent(event: string) {
     },
     document: object.type === 'Document' ? object : null,
   });
-  return event === 'document_ready' || event.startsWith('document_contract_')
+  return event === 'document_ready' ||
+    event.startsWith('document_contract_') ||
+    documentEvents.includes(event) ||
+    event === 'signature_request_delivery_failed'
     ? {
         ...output,
         ...Object.fromEntries(

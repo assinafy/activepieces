@@ -79,7 +79,11 @@ export const assinafy = createPiece({
           '';
         const absolute =
           url.startsWith('http://') || url.startsWith('https://');
-        if (absolute && !url.startsWith(`${credentials.baseUrl}/`)) {
+        if (
+          absolute &&
+          url !== credentials.baseUrl &&
+          !url.startsWith(`${credentials.baseUrl}/`)
+        ) {
           throw new Error(
             `Custom API Call only sends your Assinafy credentials to ${credentials.baseUrl}. Enter a path such as /accounts instead of a full URL to another address.`
           );
@@ -87,6 +91,14 @@ export const assinafy = createPiece({
         if (propsValue['followRedirects'] !== false) {
           throw new Error(
             'Turn off "Follow redirects": a redirect could forward your Assinafy credentials to another address. The response then includes the redirect location instead.'
+          );
+        }
+        if (
+          propsValue['method'] === 'POST' &&
+          /(?:^|\/v1)\/users\/api-keys\/?(?:[?#]|$)/.test(url)
+        ) {
+          throw new Error(
+            'Custom API Call does not create Assinafy API keys. Manage API keys in Assinafy.'
           );
         }
         const bodyValue = assinafyValues.isRecord(propsValue['body'])

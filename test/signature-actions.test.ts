@@ -337,8 +337,9 @@ describe('Request Signatures', () => {
   test('waits for a fresh upload to be processed before changing any signer', async () => {
     vi.useFakeTimers();
     replyData({ ...apiDocument, status: 'uploading' });
-    replyData({ ...apiDocument, status: 'uploading' });
     replyData({ ...apiDocument, status: 'uploaded' });
+    replyData({ ...apiDocument, status: 'metadata_processing' });
+    replyData({ ...apiDocument, status: 'metadata_ready' });
     replyData([apiSigner]);
     replyData(apiAssignment);
     const running = requestSignatures.run(
@@ -346,9 +347,10 @@ describe('Request Signatures', () => {
         props: { document: 'doc_1', signers: [{ email: 'maria@example.com' }] },
       })
     );
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(6000);
     await expect(running).resolves.toMatchObject({ assignment_id: 'asg_1' });
     expect(sentRequests().map((sent) => sent.method)).toEqual([
+      HttpMethod.GET,
       HttpMethod.GET,
       HttpMethod.GET,
       HttpMethod.GET,
@@ -378,7 +380,7 @@ describe('Request Signatures', () => {
     const slow = run().catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(30000);
     expect(String(await slow)).toContain(
-      'Assinafy is still receiving the file of this document. Try again in a minute.'
+      'Assinafy is still processing this document. Try again in a minute.'
     );
     expect(sentRequests()).toHaveLength(17);
     expect(sentRequests().every((sent) => sent.method === HttpMethod.GET)).toBe(

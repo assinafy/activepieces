@@ -302,8 +302,7 @@ async function applyPlan({
   if (created.error) {
     const createdMeanwhile =
       created.error instanceof AssinafyApiError &&
-      [400, 409].includes(created.error.status) &&
-      plan.request.email
+      [400, 409].includes(created.error.status)
         ? await findSigner({ client, signersPath, request: plan.request })
         : undefined;
     if (createdMeanwhile) {

@@ -381,6 +381,12 @@ describe('envelope preflight', () => {
     },
     {
       ...input,
+      documents: [
+        { id: 'd1', signer_ids: ['s1'], expires_at: Number.MAX_VALUE },
+      ],
+    },
+    {
+      ...input,
       signers: Array.from({ length: 21 }, (_, i) => ({ id: `s${i}` })),
     },
     {
@@ -433,6 +439,64 @@ describe('envelope preflight', () => {
         { ...body.documents[0], expires_at: '2099-12-31T23:59:00.000Z' },
       ],
     });
+  });
+  test('normalizes numeric API deadlines, empty deadlines and numeric embedded flags', () => {
+    const expires = Date.UTC(2099, 11, 31, 23, 59) / 1000;
+    expect(
+      assinafyEnvelopes.parse({
+        ...input,
+        signers: [{ id: 's1', embedded: 1 }],
+        documents: [
+          { id: 'd1', signer_ids: ['s1'], expires_at: expires },
+          { id: 'd2', signer_ids: ['s1'], expires_at: '' },
+        ],
+      })
+    ).toEqual({
+      ...input,
+      signers: [{ id: 's1', embedded: true }],
+      documents: [
+        {
+          id: 'd1',
+          signer_ids: ['s1'],
+          expires_at: '2099-12-31T23:59:00.000Z',
+        },
+        { id: 'd2', signer_ids: ['s1'] },
+      ],
+    });
+  });
+  test('preflights the API field and copy-recipient limits', () => {
+    const fields = Array.from({ length: 2001 }, (_, index) => ({
+      ...field,
+      field_id: `f${index}`,
+    }));
+    expect(() =>
+      assinafyEnvelopes.parse({
+        ...input,
+        documents: [
+          {
+            id: 'd1',
+            method: 'collect',
+            signer_ids: ['s1'],
+            entries: [{ page_id: 'p1', fields }],
+          },
+        ],
+      })
+    ).toThrow('at most 2,000 fields');
+    expect(() =>
+      assinafyEnvelopes.parse({
+        ...input,
+        documents: [
+          {
+            id: 'd1',
+            signer_ids: ['s1'],
+            copy_receiver_ids: Array.from(
+              { length: 101 },
+              (_, index) => `copy_${index}`
+            ),
+          },
+        ],
+      })
+    ).toThrow('at most 100 copy recipients');
   });
   const field = {
     signer_id: 's1',

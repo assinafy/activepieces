@@ -111,6 +111,7 @@ describe('Upload Document', () => {
   });
 
   test('reaches the wire as multipart with a boundary through the real Activepieces HTTP client', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '1');
     const { httpClient: realClient } = await vi.importActual<
       typeof import('@activepieces/pieces-common')
     >('@activepieces/pieces-common');
@@ -129,7 +130,6 @@ describe('Upload Document', () => {
         )
     );
     vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '1');
     await uploadDocument.run(
       context({ props: { file: pdf(), name: undefined } })
     );

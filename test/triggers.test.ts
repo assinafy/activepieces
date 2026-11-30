@@ -333,6 +333,25 @@ describe('New Event (Instant): sample data', () => {
     }
   );
 
+  test('models deadline and delivery event actors and details from the API contract', () => {
+    expect(assinafySample.event('document_expiring')).toMatchObject({
+      actor_type: 'Document',
+      object_type: 'Document',
+    });
+    expect(assinafySample.event('signature_reminder_sent')).toMatchObject({
+      actor_type: 'Document',
+      detail_signer_full_name: 'Maria Silva',
+      detail_notification_method: 'email',
+    });
+    expect(
+      assinafySample.event('signature_request_delivery_failed')
+    ).toMatchObject({
+      actor_type: 'Signer',
+      detail_signer_full_name: 'Maria Silva',
+      detail_notification_method: 'whatsapp',
+    });
+  });
+
   test('includes biometric and contract details in fallback samples and keeps non-document fields empty', async () => {
     replyData([]);
     const samples = await newEvent.test?.(

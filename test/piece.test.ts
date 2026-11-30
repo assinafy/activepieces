@@ -242,6 +242,30 @@ describe('Custom API Call', () => {
       `${PRODUCTION}/accounts`,
       expect.anything()
     );
+    await withUrl(PRODUCTION);
+    expect(fetchMock).toHaveBeenCalledWith(PRODUCTION, expect.anything());
+  });
+
+  test('does not expose API-key creation through Custom API Call', async () => {
+    const fetchMock = stubFetch();
+    for (const url of [
+      '/users/api-keys',
+      `${PRODUCTION}/users/api-keys`,
+      `${PRODUCTION}/users/api-keys?replace=true`,
+    ]) {
+      await expect(
+        customApiCall?.run(
+          context({
+            props: {
+              ...props,
+              method: HttpMethod.POST,
+              url: { url },
+            },
+          })
+        )
+      ).rejects.toThrow('does not create Assinafy API keys');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test('refuses to follow redirects with the credentials, including when the setting is missing', async () => {
