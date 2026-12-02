@@ -16,10 +16,15 @@ function uploadFileName({
 }): string {
   const chosen = name?.trim() || file.filename || 'document';
   const extension = (file.extension || 'pdf').toLowerCase();
+  if (!UPLOAD_EXTENSIONS.includes(extension)) {
+    throw new Error('Assinafy accepts only PDF, DOC, DOCX or ODT files.');
+  }
   return chosen.toLowerCase().endsWith(`.${extension}`)
     ? chosen
     : `${chosen}.${extension}`;
 }
+
+const UPLOAD_EXTENSIONS = ['pdf', 'doc', 'docx', 'odt'];
 
 export const uploadDocument = createAction({
   auth: assinafyAuth,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Reject mapped connection environments outside the declared connection options.
+- Reject unsupported upload extensions before calling Assinafy, and describe the Delete Document output in the flow builder.
+
 ## 0.3.0
 
 - Add signing-deadline, reminder and delivery-failure webhook events, and describe PDF, DOC, DOCX and ODT uploads.

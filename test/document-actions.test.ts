@@ -110,6 +110,15 @@ describe('Upload Document', () => {
     expect(sentRequests()).toHaveLength(0);
   });
 
+  test('rejects unsupported file extensions before uploading', async () => {
+    await expect(
+      uploadDocument.run(
+        context({ props: { file: pdf('payload.exe', 'exe') } })
+      )
+    ).rejects.toThrow('Assinafy accepts only PDF, DOC, DOCX or ODT files.');
+    expect(sentRequests()).toHaveLength(0);
+  });
+
   test('reaches the wire as multipart with a boundary through the real Activepieces HTTP client', async () => {
     vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '1');
     const { httpClient: realClient } = await vi.importActual<

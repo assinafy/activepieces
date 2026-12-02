@@ -540,4 +540,10 @@ export const assinafyOutputSchemas = {
       { key: 'signer_id', label: 'Signer ID' },
     ],
   },
+  deletion: {
+    fields: [
+      { key: 'deleted', label: 'Deleted', format: 'boolean' },
+      { key: 'document_id', label: 'Document ID' },
+    ],
+  },
 } satisfies Record<string, OutputSchema>;

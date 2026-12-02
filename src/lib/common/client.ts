@@ -21,9 +21,13 @@ function apiKeyCredentials(props: {
   environment?: string;
   account_id?: string;
 }): AssinafyCredentials {
+  const environment = props.environment ?? 'production';
+  if (!['production', 'sandbox'].includes(environment)) {
+    throw new Error('Select a valid Assinafy environment.');
+  }
   return {
     baseUrl:
-      props.environment === 'sandbox'
+      environment === 'sandbox'
         ? ASSINAFY_API_URLS.sandbox
         : ASSINAFY_API_URLS.production,
     headers: { 'X-Api-Key': props.api_key },

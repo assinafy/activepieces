@@ -47,6 +47,12 @@ describe('credentials', () => {
     });
   });
 
+  test('rejects a mapped environment outside the connection options', () => {
+    expect(() =>
+      apiKeyCredentials({ api_key: 'k', environment: 'preview' })
+    ).toThrow('Select a valid Assinafy environment.');
+  });
+
   test('a workspace ID is trimmed', () => {
     expect(
       apiKeyCredentials({ api_key: 'k', account_id: ' acc_9 ' }).accountId

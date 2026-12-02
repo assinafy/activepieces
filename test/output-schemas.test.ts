@@ -34,7 +34,7 @@ describe('output schemas', () => {
         .filter((step) => !step.outputSchema)
         .map((step) => step.name)
         .sort()
-    ).toEqual(['custom_api_call', 'delete_document']);
+    ).toEqual(['custom_api_call']);
   });
 
   test('list every document field, including each signer', () => {
@@ -86,5 +86,12 @@ describe('output schemas', () => {
       context({ props: { document: 'doc_1', signer: 'sig_1' } })
     );
     expect(paths(assinafyOutputSchemas.resend.fields)).toEqual(keysOf(resend));
+  });
+
+  test('describes the document deletion result', () => {
+    expect(paths(assinafyOutputSchemas.deletion.fields)).toEqual([
+      'deleted',
+      'document_id',
+    ]);
   });
 });
