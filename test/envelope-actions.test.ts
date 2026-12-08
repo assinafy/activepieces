@@ -322,6 +322,7 @@ describe('envelope preflight', () => {
     { ...input, signers: [] },
     { ...input, documents: [] },
     { ...input, max_total_credits: -1 },
+    { ...input, reminder: 'monthly' },
     { ...input, extra: true },
     { ...input, signers: [{ id: 's1', step: 1 }] },
     {
@@ -418,11 +419,21 @@ describe('envelope preflight', () => {
     };
     expect(assinafyEnvelopes.parse(body)).toEqual(body);
   });
+  test('infers WhatsApp verification from the notification method', () => {
+    const body = {
+      ...input,
+      signers: [
+        { id: 's1', notification_methods: ['Whatsapp'], embedded: true },
+      ],
+    };
+    expect(assinafyEnvelopes.parse(body)).toEqual(body);
+  });
   test('preserves null, false and zero; normalizes deadlines and accepts default methods', () => {
     const body = {
       ...input,
       message: null,
       max_total_credits: 0,
+      reminder: null,
       signers: [{ id: 's1', embedded: false }],
       documents: [
         {

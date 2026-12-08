@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Send signature-request copy recipients with the current `copy_receiver_ids` API field.
+- Accept envelope reminder settings and infer WhatsApp verification when only the WhatsApp notification method is provided.
+
 ## 0.3.1
 
 - Reject mapped connection environments outside the declared connection options.

@@ -40,7 +40,7 @@ As chaves abaixo são usadas no mapeamento. Os caminhos são relativos à URL-ba
 | Ação | Entradas | Requisição para a Assinafy |
 |---|---|---|
 | Upload Document | `file`, `name?` | `POST /accounts/{accountId}/documents`; `file` multipart em PDF, DOC, DOCX ou ODT, máximo 25 MB |
-| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic","notification_methods":["Email|Whatsapp"],"step":1,"embedded":false}],"message":"…","expires_at":"ISO-8601","copy_receivers":["signer-id"]}` |
+| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic","notification_methods":["Email|Whatsapp"],"step":1,"embedded":false}],"message":"…","expires_at":"ISO-8601","copy_receiver_ids":["signer-id"]}` |
 | Create Document from Template | `template`, `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"]}` |
 | Get Document | `document` | `GET /documents/{documentId}` |
 | Find Documents | `search?`, `status?`, `limit?` | `GET /accounts/{accountId}/documents?search=…&status=…&sort=-updated_at`, paginado |
@@ -113,7 +113,7 @@ Para incorporar a assinatura: configure uma origem permitida → envie `embedded
 | Create Embed Session | `document`, `signer` | Lê o documento e faz `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions` → `{url,expires_at}` |
 
 ```text
-EnvelopeInput = {name,message?:string|null,max_total_credits?:number>=0,signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean}],documents:[EnvelopeDocumentInput]}
+EnvelopeInput = {name,message?:string|null,max_total_credits?:number>=0,reminder?:daily|weekly|null,signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean}],documents:[EnvelopeDocumentInput]}
 EnvelopeDocumentInput = {id,signer_ids:[id],method?:virtual|collect,entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}],expires_at?:ISO-string|segundos-Unix|null,copy_receiver_ids?:[id]}
 Envelope = {resource?,id,name,message,documents:[{id,position,name,status,artifacts:{artifactName:url},signers:[{id,full_name,email,whatsapp_phone_number,completed,signed_at}]}],counts:{status:count}|null,signing_urls:[{signer_id,url:string|null,embedded:boolean}],created_at}
 ```

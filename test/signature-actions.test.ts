@@ -172,7 +172,7 @@ describe('Request Signatures', () => {
           ],
           message: 'Please sign',
           expires_at: '2026-12-31T18:00:00.000Z',
-          copy_receivers: ['sig_3'],
+          copy_receiver_ids: ['sig_3'],
         },
       })
     );

@@ -48,6 +48,7 @@ const schema = z.strictObject({
     .refine((value) => !value.includes('<'), 'Use a name without <.'),
   message: z.string().nullable().optional(),
   max_total_credits: z.number().min(0).optional(),
+  reminder: z.enum(['daily', 'weekly']).nullable().optional(),
   signers: z
     .array(
       z.strictObject({
@@ -111,8 +112,8 @@ function parse(input: unknown) {
     throw new Error('An envelope can contain at most 100 copy recipients.');
   }
   for (const signer of body.signers) {
-    const method = signer.verification_method ?? 'Email';
     const notification = signer.notification_methods?.[0];
+    const method = signer.verification_method ?? notification ?? 'Email';
     if (
       notification &&
       ['Email', 'Whatsapp'].includes(method) &&

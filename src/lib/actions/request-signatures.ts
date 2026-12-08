@@ -185,7 +185,7 @@ export const requestSignatures = createAction({
         })),
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
-        copy_receivers: copyReceivers.map(({ signer }) => signer.id),
+        copy_receiver_ids: copyReceivers.map(({ signer }) => signer.id),
       }),
     });
     const missing = missingCopyReceivers({

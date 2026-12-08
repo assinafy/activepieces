@@ -800,6 +800,13 @@ describe.skipIf(!enabled)(
           testContext.skip('The workspace daily email limit is exhausted.');
         }
         expect(documentId).toBeDefined();
+        const copyEmail = liveEmail(2);
+        const copySigner = await client.request<{ id: string }>({
+          method: HttpMethod.POST,
+          path: await client.accountPath('/signers'),
+          body: { full_name: `Copy ${runId}`, email: copyEmail },
+        });
+        extraSignerIds.add(copySigner.id);
         const sent = await requestSignatures.run(
           liveContext({
             props: {
@@ -811,6 +818,7 @@ describe.skipIf(!enabled)(
                   embedded: true,
                 },
               ],
+              copy_receivers: [{ email: copyEmail }],
               message: 'Automated integration test, please ignore.',
             },
           }).ctx
