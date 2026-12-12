@@ -1,4 +1,6 @@
 import { HttpMethod } from '@activepieces/pieces-common';
+import { getNotificationHistory } from '../src/lib/actions/get-notification-history';
+import { getSignerCapacities } from '../src/lib/actions/get-signer-capacities';
 import { requestSignatures } from '../src/lib/actions/request-signatures';
 import { resendSignatureRequest } from '../src/lib/actions/resend-signature-request';
 import { updateSigningDeadline } from '../src/lib/actions/update-signing-deadline';
@@ -17,14 +19,92 @@ import {
 
 const signersUrl = `${PRODUCTION}/accounts/acc_1/signers`;
 const assignmentsUrl = `${PRODUCTION}/documents/doc_1/assignments`;
-const readyDocument = { ...apiDocument, status: 'metadata_ready' };
+const readyDocument = {
+  ...apiDocument,
+  status: 'metadata_ready',
+  assignment: null,
+};
 
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 8, 1));
 });
 afterEach(() => vi.restoreAllMocks());
 
+test.each([apiKeyAuth, oauthAuth])(
+  'reads signer capacities and delivery history with $type',
+  async (auth) => {
+    const ctx = context({ props: { document: 'doc/1' }, extra: { auth } });
+    const capacity = [{ signer_id: 's1', sign_as: 'Witness' }];
+    const history = [
+      {
+        signer_id: 's1',
+        notification_history: [
+          {
+            event: 'signature_request',
+            status: 'failed',
+            error_code: 'AddressNotFound',
+            error_message: 'Undeliverable',
+            sent_at: null,
+            failed_at: '2026-10-10T18:00:00Z',
+            delivered_at: null,
+            opened_at: null,
+          },
+        ],
+      },
+    ];
+    replyData(capacity);
+    replyData(history);
+    await expect(getSignerCapacities.run(ctx)).resolves.toEqual(capacity);
+    await expect(getNotificationHistory.run(ctx)).resolves.toEqual(history);
+    expect(sentRequests().map(({ method, url }) => [method, url])).toEqual([
+      ['GET', `${PRODUCTION}/documents/doc%2F1/signer-capacities`],
+      ['GET', `${PRODUCTION}/documents/doc%2F1/notification-history`],
+    ]);
+  }
+);
 describe('Request Signatures', () => {
+  test.each([
+    { status: 'metadata_ready', assignment: apiAssignment },
+    { status: 'pending_signature' },
+    { status: 'expired' },
+  ])(
+    'avoids contact changes on an unavailable document %#',
+    async (document) => {
+      replyData(document);
+      await expect(
+        requestSignatures.run(
+          context({
+            props: { document: 'doc_1', signers: [{ email: apiSigner.email }] },
+          })
+        )
+      ).rejects.toThrow('without a signature request');
+      expect(sentRequests().map(({ method }) => method)).toEqual(['GET']);
+    }
+  );
+
+  test.each([
+    { reminder: 'monthly' },
+    { max_total_credits: -1 },
+    { max_total_credits: Infinity },
+    { signers: [{ email: apiSigner.email, sign_as: 'Unknown' }] },
+    { signers: [{ email: apiSigner.email, sign_as: ['Witness', 'Party'] }] },
+  ])(
+    'rejects invalid signing options before contact changes %#',
+    async (options) => {
+      await expect(
+        requestSignatures.run(
+          context({
+            props: {
+              document: 'doc_1',
+              signers: [{ email: apiSigner.email }],
+              ...options,
+            },
+          })
+        )
+      ).rejects.toThrow(/reminders|Credits|capacity/);
+      expect(sentRequests()).toEqual([]);
+    }
+  );
   test.each([
     ['email', 'Email', 'Email'],
     ['whatsapp', 'Whatsapp', 'Whatsapp'],
@@ -111,10 +191,12 @@ describe('Request Signatures', () => {
         props: {
           document: 'doc_1',
           signers: [
-            { email: 'maria@example.com', step: 1 },
+            { email: 'maria@example.com', step: 1, sign_as: 'Witness' },
             { full_name: 'João Souza', whatsapp: '+5548999990000', step: '2' },
           ],
           message: ' Please sign ',
+          reminder: 'weekly',
+          max_total_credits: 0,
           expires_at: '2026-12-31T18:00:00.000Z',
           copy_receivers: [{ full_name: 'Legal', email: 'legal@example.com' }],
         },
@@ -162,6 +244,7 @@ describe('Request Signatures', () => {
               verification_method: 'Email',
               notification_methods: ['Email'],
               step: 1,
+              sign_as: 'Witness',
             },
             {
               id: 'sig_2',
@@ -172,6 +255,8 @@ describe('Request Signatures', () => {
           ],
           message: 'Please sign',
           expires_at: '2026-12-31T18:00:00.000Z',
+          reminder: 'weekly',
+          max_total_credits: 0,
           copy_receiver_ids: ['sig_3'],
         },
       })
@@ -339,7 +424,7 @@ describe('Request Signatures', () => {
     replyData({ ...apiDocument, status: 'uploading' });
     replyData({ ...apiDocument, status: 'uploaded' });
     replyData({ ...apiDocument, status: 'metadata_processing' });
-    replyData({ ...apiDocument, status: 'metadata_ready' });
+    replyData(readyDocument);
     replyData([apiSigner]);
     replyData(apiAssignment);
     const running = requestSignatures.run(

@@ -7,6 +7,7 @@ const assignmentSignerFields: OutputSchema['fields'] = [
   { key: 'whatsapp_phone_number', label: 'WhatsApp Number' },
   { key: 'step', label: 'Signing Order', format: 'number' },
   { key: 'verification_method', label: 'Verification Method' },
+  { key: 'notified', label: 'Notified', format: 'boolean' },
   { key: 'notification_method', label: 'Notification Method' },
   {
     key: 'identity_verification_status',
@@ -40,6 +41,9 @@ const documentFields: OutputSchema['fields'] = [
   { key: 'is_closed', label: 'Closed', format: 'boolean' },
   { key: 'has_contract', label: 'Has Contract', format: 'boolean' },
   { key: 'account_id', label: 'Workspace ID' },
+  { key: 'team_id', label: 'Team ID' },
+  { key: 'envelope_id', label: 'Envelope ID' },
+  { key: 'envelope_name', label: 'Envelope Name' },
   { key: 'template_id', label: 'Template ID' },
   { key: 'page_count', label: 'Page Count', format: 'number' },
   { key: 'tags', label: 'Tags' },
@@ -68,6 +72,7 @@ const envelopeFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Envelope ID' },
   { key: 'name', label: 'Name' },
   { key: 'message', label: 'Message' },
+  { key: 'team_id', label: 'Team ID' },
   {
     key: 'documents',
     label: 'Documents',
@@ -423,6 +428,50 @@ const eventFields: OutputSchema['fields'] = [
 ];
 
 export const assinafyOutputSchemas = {
+  signerCapacities: {
+    fields: [
+      {
+        key: 'signers',
+        label: 'Signers',
+        value: '',
+        listItems: [
+          { key: 'signer_id', label: 'Signer ID' },
+          { key: 'sign_as', label: 'Sign As' },
+        ],
+      },
+    ],
+  },
+  notificationHistory: {
+    fields: [
+      {
+        key: 'signers',
+        label: 'Signers',
+        value: '',
+        listItems: [
+          { key: 'signer_id', label: 'Signer ID' },
+          {
+            key: 'notification_history',
+            label: 'Notification History',
+            listItems: [
+              { key: 'event', label: 'Event' },
+              { key: 'status', label: 'Status' },
+              { key: 'error_code', label: 'Error Code' },
+              { key: 'error_message', label: 'Error Message' },
+              { key: 'sent_at', label: 'Sent At', format: 'datetime' },
+              { key: 'failed_at', label: 'Failed At', format: 'datetime' },
+              {
+                key: 'delivered_at',
+                label: 'Delivered At',
+                format: 'datetime',
+              },
+              { key: 'opened_at', label: 'Opened At', format: 'datetime' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
   envelope: { fields: envelopeFields },
   envelopeList: {
     itemLabel: '{name}',

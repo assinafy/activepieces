@@ -10,6 +10,9 @@ function formatDocument(document: ApiDocument) {
     is_closed: document.is_closed ?? null,
     has_contract: document.has_contract ?? null,
     account_id: document.account_id ?? null,
+    team_id: document.team_id ?? null,
+    envelope_id: document.envelope_id ?? document.envelope?.id ?? null,
+    envelope_name: document.envelope?.name ?? null,
     template_id: document.template_id ?? null,
     page_count: document.pages ? document.pages.length : null,
     tags: joinNames(document.tags),
@@ -62,6 +65,7 @@ function formatAssignmentSummary(assignment: ApiAssignment | null | undefined) {
       whatsapp_phone_number: signer.whatsapp_phone_number ?? null,
       step: signer.step ?? null,
       verification_method: signer.verification_method ?? null,
+      notified: signer.notified ?? null,
       notification_method: signer.notification_methods?.[0] ?? null,
       identity_verification_status: signer.identity_verification_status ?? null,
       signed: signer.completed ?? null,
@@ -193,6 +197,7 @@ export type ApiAssignment = {
   sender_email?: string;
   signers?: (ApiSigner & {
     verification_method?: string | null;
+    notified?: boolean | null;
     notification_methods?: string[] | null;
     identity_verification_status?: string | null;
     step?: number | null;
@@ -210,6 +215,9 @@ export type ApiAssignment = {
 export type ApiDocument = {
   id: string;
   account_id?: string;
+  team_id?: string | null;
+  envelope_id?: string | null;
+  envelope?: { id: string; name: string } | null;
   template_id?: string | null;
   name?: string;
   status?: string;

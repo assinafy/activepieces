@@ -4,6 +4,8 @@ import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { assinafyConstants } from '../common/constants';
 import { ApiDocument, assinafyFormat } from '../common/format';
+import { assinafyProps } from '../common/props';
+import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const findDocuments = createAction({
@@ -37,6 +39,19 @@ export const findDocuments = createAction({
         options: assinafyConstants.documentStatusOptions,
       },
     }),
+    envelope_id: { ...assinafyProps.envelope, required: false },
+    method: Property.StaticDropdown({
+      displayName: 'Signature Method',
+      description:
+        'Filter by virtual signing or collecting fields on the document.',
+      required: false,
+      options: {
+        options: [
+          { label: 'Virtual', value: 'virtual' },
+          { label: 'Collect', value: 'collect' },
+        ],
+      },
+    }),
     limit: Property.Number({
       displayName: 'Maximum Results',
       description: 'How many documents to return, from 1 to 100.',
@@ -49,16 +64,18 @@ export const findDocuments = createAction({
     }),
   },
   async run({ auth, propsValue }) {
-    const limit = propsValue.limit ?? 25;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new Error('Maximum Results must be between 1 and 100.');
-    }
+    const limit = assinafyValues.resultLimit(propsValue.limit);
     if (
       propsValue.status &&
       !Object.hasOwn(assinafyConstants.documentStatusLabels, propsValue.status)
     ) {
       throw new Error('Select a valid document status.');
     }
+    if (
+      propsValue.method &&
+      !['virtual', 'collect'].includes(propsValue.method)
+    )
+      throw new Error('Select a valid signature method.');
     const client = assinafyApi.forAuth(auth);
     const documents = await client.listAll<ApiDocument>({
       request: {
@@ -67,6 +84,8 @@ export const findDocuments = createAction({
         queryParams: {
           search: propsValue.search?.trim(),
           status: propsValue.status,
+          method: propsValue.method,
+          envelope_id: propsValue.envelope_id?.trim(),
           sort: '-updated_at',
         },
       },

@@ -36,6 +36,8 @@ describe('piece metadata', () => {
         'find_documents',
         'find_signers',
         'get_document',
+        'get_notification_history',
+        'get_signer_capacities',
         'request_signatures',
         'resend_signature_request',
         'update_signer',
@@ -250,6 +252,8 @@ describe('Custom API Call', () => {
     const fetchMock = stubFetch();
     for (const url of [
       '/users/api-keys',
+      'users/api-keys',
+      'users/api-keys/',
       `${PRODUCTION}/users/api-keys`,
       `${PRODUCTION}/users/api-keys?replace=true`,
     ]) {

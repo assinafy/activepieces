@@ -16,6 +16,8 @@ import { deleteDocument } from './lib/actions/delete-document';
 import { downloadDocument } from './lib/actions/download-document';
 import { findDocuments } from './lib/actions/find-documents';
 import { findSigners } from './lib/actions/find-signers';
+import { getSignerCapacities } from './lib/actions/get-signer-capacities';
+import { getNotificationHistory } from './lib/actions/get-notification-history';
 import { getDocument } from './lib/actions/get-document';
 import { requestSignatures } from './lib/actions/request-signatures';
 import { resendSignatureRequest } from './lib/actions/resend-signature-request';
@@ -46,6 +48,8 @@ export const assinafy = createPiece({
     requestSignatures,
     createDocumentFromTemplate,
     getDocument,
+    getNotificationHistory,
+    getSignerCapacities,
     findDocuments,
     downloadDocument,
     resendSignatureRequest,
@@ -93,10 +97,12 @@ export const assinafy = createPiece({
             'Turn off "Follow redirects": a redirect could forward your Assinafy credentials to another address. The response then includes the redirect location instead.'
           );
         }
-        if (
-          propsValue['method'] === 'POST' &&
-          /(?:^|\/v1)\/users\/api-keys\/?(?:[?#]|$)/.test(url)
-        ) {
+        if (String(propsValue['method']).toUpperCase() !== 'POST')
+          return credentials.headers;
+        const path = decodeURIComponent(
+          new URL(absolute ? url : `${credentials.baseUrl}/${url}`).pathname
+        ).replace(/\/{2,}/g, '/');
+        if (/\/users\/api-keys\/?$/i.test(path)) {
           throw new Error(
             'Custom API Call does not create Assinafy API keys. Manage API keys in Assinafy.'
           );
@@ -113,9 +119,8 @@ export const assinafy = createPiece({
           }
         }
         if (
-          propsValue['method'] === 'POST' &&
-          /\/documents\/[^/?#]+\/assignments(?:\/estimate-cost)?\/?(?:[?#]|$)/.test(
-            url
+          /\/documents\/[^/]+\/assignments(?:\/estimate-cost)?\/?$/.test(
+            path
           ) &&
           assinafyValues.isRecord(body)
         ) {

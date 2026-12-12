@@ -21,6 +21,9 @@ test('rejects invalid mapped inputs before network mutations', async () => {
     ).rejects.toThrow('between 1 and 100');
   }
   await expect(
+    findDocuments.run(context({ props: { method: 'unknown' } }))
+  ).rejects.toThrow('valid signature method');
+  await expect(
     findDocuments.run(context({ props: { status: 'toString' } }))
   ).rejects.toThrow('valid document status');
   await expect(

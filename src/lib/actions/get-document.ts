@@ -28,6 +28,7 @@ export const getDocument = createAction({
   async run({ auth, propsValue }) {
     const document = await assinafyApi.forAuth(auth).request<ApiDocument>({
       method: HttpMethod.GET,
+      queryParams: { expand: 'envelope' },
       path: `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}`,
     });
     return assinafyFormat.document(document);

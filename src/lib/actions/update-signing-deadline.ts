@@ -2,7 +2,8 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
-import { ApiAssignment, ApiDocument, assinafyFormat } from '../common/format';
+import { ApiAssignment, assinafyFormat } from '../common/format';
+import { assinafyDocuments } from '../common/documents';
 import { assinafyProps } from '../common/props';
 import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
@@ -37,24 +38,18 @@ export const updateSigningDeadline = createAction({
       label: 'New Deadline',
     });
     const client = assinafyApi.forAuth(auth);
-    const documentPath = `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}`;
-    const document = await client.request<ApiDocument>({
-      method: HttpMethod.GET,
-      path: documentPath,
-    });
-    const assignmentId = document.assignment?.id;
-    if (!assignmentId) {
-      throw new Error(
-        'This document has no signature request yet. Use Request Signatures first.'
-      );
-    }
+    const current = await assinafyDocuments.assignmentFor(
+      client,
+      propsValue.document
+    );
     const assignment = await client.request<ApiAssignment>({
       method: HttpMethod.PUT,
-      path: `${documentPath}/assignments/${encodeURIComponent(
-        assignmentId
-      )}/reset-expiration`,
+      path: `${current.path}/reset-expiration`,
       body: { expires_at: expiresAt ?? null },
     });
-    return assinafyFormat.assignment({ assignment, documentId: document.id });
+    return assinafyFormat.assignment({
+      assignment,
+      documentId: current.documentId,
+    });
   },
 });

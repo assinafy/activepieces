@@ -196,6 +196,12 @@ describe('validateAssignmentMethod', () => {
   test('allows certificate signers only for virtual assignments', () => {
     expect(() =>
       assinafySigners.validateAssignmentMethod({
+        method: undefined,
+        signers: [certificateSigner],
+      })
+    ).not.toThrow();
+    expect(() =>
+      assinafySigners.validateAssignmentMethod({
         method: 'virtual',
         signers: [certificateSigner],
       })
@@ -209,7 +215,7 @@ describe('validateAssignmentMethod', () => {
   });
 
   test('rejects every other certificate assignment method with a stable code', () => {
-    for (const method of ['collect', undefined]) {
+    for (const method of ['collect', 'unsupported']) {
       try {
         assinafySigners.validateAssignmentMethod({
           method,

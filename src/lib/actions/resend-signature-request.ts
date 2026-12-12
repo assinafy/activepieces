@@ -2,7 +2,7 @@ import { createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
-import { ApiDocument } from '../common/format';
+import { assinafyDocuments } from '../common/documents';
 import { assinafyProps } from '../common/props';
 import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
@@ -28,28 +28,20 @@ export const resendSignatureRequest = createAction({
   },
   async run({ auth, propsValue }) {
     const client = assinafyApi.forAuth(auth);
-    const documentPath = `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}`;
-    const document = await client.request<ApiDocument>({
-      method: HttpMethod.GET,
-      path: documentPath,
-    });
-    const assignmentId = document.assignment?.id;
-    if (!assignmentId) {
-      throw new Error(
-        'This document has no signature request yet. Use Request Signatures first.'
-      );
-    }
+    const signerId = assinafyValues.encodeId(propsValue.signer, 'Signer');
+    const current = await assinafyDocuments.assignmentFor(
+      client,
+      propsValue.document
+    );
     const result = await client.request<{ is_sent?: boolean }>({
       method: HttpMethod.PUT,
-      path: `${documentPath}/assignments/${encodeURIComponent(
-        assignmentId
-      )}/signers/${assinafyValues.encodeId(propsValue.signer, 'Signer')}/resend`,
+      path: `${current.path}/signers/${signerId}/resend`,
     });
     return {
       sent: result.is_sent ?? null,
-      document_id: document.id,
-      assignment_id: assignmentId,
-      signer_id: propsValue.signer,
+      document_id: current.documentId,
+      assignment_id: current.assignmentId,
+      signer_id: propsValue.signer.trim(),
     };
   },
 });

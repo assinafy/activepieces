@@ -111,29 +111,47 @@ function toIsoDate({
   value,
   label,
 }: {
-  value: string | undefined;
+  value: string | number | undefined;
   label: string;
 }): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = value.trim();
+  if (value == null || value === '') return undefined;
+  const date = String(value).trim();
+  const unix = /^-?\d+(?:\.\d+)?$/.test(date);
+  if (unix && Number(date) === 0) return undefined;
   const normalized = /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? `${date}T23:59:00Z`
     : /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(date)
       ? `${date}Z`
       : date;
-  const time = Date.parse(normalized);
+  const time = unix ? Math.trunc(Number(date)) * 1000 : Date.parse(normalized);
   const calendarDate = /^\d{4}-\d{2}-\d{2}/.exec(date)?.[0];
-  if (Number.isNaN(time) || (calendarDate && !isCalendarDate(calendarDate))) {
+  if (
+    !Number.isFinite(time) ||
+    time > Date.parse('2106-02-07T06:28:15Z') ||
+    (calendarDate && !isCalendarDate(calendarDate))
+  ) {
     throw new Error(
-      `${label} must be a valid date and time, e.g. 2026-12-31T18:00:00Z.`
+      `${label} must be a valid date and time no later than 2106-02-07T06:28:15Z.`
     );
   }
   if (time < Date.now() + 60 * 60 * 1000) {
     throw new Error(`${label} must be at least one hour in the future.`);
   }
   return new Date(time).toISOString();
+}
+
+function resultLimit(value: number | undefined): number {
+  const limit = value ?? 25;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('Maximum Results must be between 1 and 100.');
+  }
+  return limit;
+}
+
+function validateCreditLimit(value: number | undefined): void {
+  if (value != null && (!Number.isFinite(value) || value < 0)) {
+    throw new Error('Maximum Total Credits must be a nonnegative number.');
+  }
 }
 
 function digits(value: string | null | undefined): string {
@@ -220,4 +238,6 @@ export const assinafyValues = {
   toIsoDate,
   toIsoTimestamp,
   validateContact,
+  validateCreditLimit,
+  resultLimit,
 };

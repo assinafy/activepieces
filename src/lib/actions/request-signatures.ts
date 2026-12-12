@@ -78,6 +78,13 @@ export const requestSignatures = createAction({
             options: assinafyConstants.signerVerificationOptions,
           },
         }),
+        sign_as: Property.StaticDropdown({
+          displayName: 'Sign As',
+          description:
+            'Capacity stated by the sender on the certificate page. Defaults to ordinary signing.',
+          required: false,
+          options: { options: assinafyConstants.capacityOptions },
+        }),
         government_id: Property.ShortText({
           displayName: 'CPF or CNPJ',
           description:
@@ -113,6 +120,15 @@ export const requestSignatures = createAction({
       required: false,
       advanced: true,
     }),
+    max_total_credits: assinafyProps.maxTotalCredits,
+    reminder: Property.StaticDropdown({
+      displayName: 'Automatic Email Reminders',
+      description:
+        'Send up to five reminders to pending email recipients. Requires a paid plan. Leave empty for none.',
+      required: false,
+      advanced: true,
+      options: { options: assinafyConstants.reminderOptions },
+    }),
     copy_receivers: Property.Array({
       displayName: 'Send Copy To',
       description:
@@ -137,6 +153,14 @@ export const requestSignatures = createAction({
     }),
   },
   async run({ auth, propsValue }) {
+    assinafyValues.validateCreditLimit(propsValue.max_total_credits);
+    const reminder = propsValue.reminder;
+    if (
+      reminder &&
+      !assinafyConstants.reminderOptions.some(({ value }) => value === reminder)
+    ) {
+      throw new Error('Select daily or weekly email reminders.');
+    }
     const signerRows = propsValue.signers ?? [];
     if (signerRows.length === 0) {
       throw new Error('Add at least one signer.');
@@ -163,10 +187,15 @@ export const requestSignatures = createAction({
     });
 
     const client = assinafyApi.forAuth(auth);
-    await assinafyDocuments.waitUntilProcessed({
+    const document = await assinafyDocuments.waitUntilProcessed({
       client,
       documentId: propsValue.document,
     });
+    if (document.assignment || document.status !== 'metadata_ready') {
+      throw new Error(
+        'Choose a processed document without a signature request. Use Get Document to check its current status.'
+      );
+    }
     const resolved = await assinafySigners.resolveAll({
       client,
       requests: [...signerRequests, ...copyRequests],
@@ -179,6 +208,8 @@ export const requestSignatures = createAction({
       path: `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}/assignments`,
       body: assinafyValues.compact({
         method: 'virtual',
+        reminder,
+        max_total_credits: propsValue.max_total_credits,
         signers: signers.map(({ request, signer }) => ({
           id: signer.id,
           ...assinafySigners.assignmentFields(request),

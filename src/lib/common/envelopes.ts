@@ -63,7 +63,7 @@ const schema = z.strictObject({
           .optional(),
         notification_methods: z
           .array(z.enum(['Email', 'Whatsapp']))
-          .length(1)
+          .max(1)
           .optional(),
         embedded: z
           .union([z.boolean(), z.literal(0), z.literal(1)])
@@ -164,22 +164,13 @@ function parse(input: unknown) {
         );
       }
     }
-    if (doc.expires_at === '' || doc.expires_at === 0) {
-      delete doc.expires_at;
-    } else if (doc.expires_at !== undefined && doc.expires_at !== null) {
-      const deadline =
-        typeof doc.expires_at === 'number'
-          ? assinafyValues.toIsoTimestamp(Math.trunc(doc.expires_at))
-          : doc.expires_at;
-      if (!deadline) {
-        throw new Error(
-          `Document ${doc.id} deadline must be a valid date and time.`
-        );
-      }
-      doc.expires_at = assinafyValues.toIsoDate({
-        value: deadline,
+    if (doc.expires_at != null) {
+      const deadline = assinafyValues.toIsoDate({
+        value: doc.expires_at,
         label: `Document ${doc.id} deadline`,
       });
+      if (deadline) doc.expires_at = deadline;
+      else delete doc.expires_at;
     }
   }
   return body;

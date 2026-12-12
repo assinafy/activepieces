@@ -65,6 +65,14 @@ const enable = async (props: Record<string, unknown> = {}) => {
   return store;
 };
 
+test('keeps webhook registration unchanged when listing endpoints is forbidden', async () => {
+  replyError({ status: 403, body: { message: 'Access denied' } });
+  await expect(enable({ replace_existing: true })).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(sentRequests().map(({ method }) => method)).toEqual(['GET']);
+});
+
 const readyEvent = {
   id: 91,
   event: 'document_ready',
@@ -334,6 +342,17 @@ describe('New Event (Instant): sample data', () => {
   );
 
   test('models deadline and delivery event actors and details from the API contract', () => {
+    for (const event of [
+      'signature_request_delivered',
+      'signature_request_opened',
+    ]) {
+      expect(assinafySample.event(event)).toMatchObject({
+        actor_type: 'Signer',
+        object_type: 'Document',
+        detail_signer_email: 'maria@example.com',
+        detail_notification_method: 'email',
+      });
+    }
     expect(assinafySample.event('document_expiring')).toMatchObject({
       actor_type: 'Document',
       object_type: 'Document',

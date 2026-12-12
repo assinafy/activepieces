@@ -2,7 +2,7 @@ import { createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
-import { ApiDocument } from '../common/format';
+import { assinafyDocuments } from '../common/documents';
 import { assinafyProps } from '../common/props';
 import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
@@ -30,20 +30,15 @@ export const createEmbedSession = createAction({
     ),
   },
   async run({ auth, propsValue }) {
-    const documentId = assinafyValues.encodeId(propsValue.document, 'Document');
-    const signerId = assinafyValues.encodeId(propsValue.signer, 'Signer');
     const client = assinafyApi.forAuth(auth);
-    const document = await client.request<ApiDocument>({
-      method: HttpMethod.GET,
-      path: `/documents/${documentId}`,
-    });
-    if (!document.assignment?.id)
-      throw new Error(
-        'This document has no signature request yet. Use Request Signatures first.'
-      );
+    const signerId = assinafyValues.encodeId(propsValue.signer, 'Signer');
+    const current = await assinafyDocuments.assignmentFor(
+      client,
+      propsValue.document
+    );
     return client.request<{ url: string; expires_at: string }>({
       method: HttpMethod.POST,
-      path: `/documents/${documentId}/assignments/${encodeURIComponent(document.assignment.id)}/signers/${signerId}/embed-sessions`,
+      path: `${current.path}/signers/${signerId}/embed-sessions`,
     });
   },
 });

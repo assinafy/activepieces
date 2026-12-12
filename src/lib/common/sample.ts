@@ -8,6 +8,9 @@ const SAMPLE_DOCUMENT = {
   is_closed: true,
   has_contract: null,
   account_id: 'd199996981dbd199996981db',
+  team_id: null,
+  envelope_id: null,
+  envelope_name: null,
   template_id: null,
   page_count: 2,
   tags: 'Contracts',
@@ -35,6 +38,7 @@ const SAMPLE_DOCUMENT = {
       whatsapp_phone_number: null,
       step: 1,
       verification_method: 'Email',
+      notified: true,
       notification_method: 'Email',
       identity_verification_status: null,
       signed: true,
@@ -72,6 +76,12 @@ const userName = { user_name: user.name };
 const endDate = { end_date: '2027-10-31' };
 const reasonCodes = ['NAME_MISMATCH', 'LIVENESS_UNCERTAIN'];
 const reviewer = { reviewer_id: user.id, reviewer_name: user.name };
+const emailNotification = {
+  ...signerName,
+  signer_email: signer.email,
+  signer_whatsapp_phone_number: null,
+  notification_method: 'email',
+};
 const eventPayloads: Record<string, Record<string, unknown>> = {
   assignment_created: {
     ...userName,
@@ -84,12 +94,9 @@ const eventPayloads: Record<string, Record<string, unknown>> = {
     signer_whatsapp_phone_number: null,
     notification_method: 'Email',
   },
-  signature_reminder_sent: {
-    ...signerName,
-    signer_email: signer.email,
-    signer_whatsapp_phone_number: null,
-    notification_method: 'email',
-  },
+  signature_reminder_sent: emailNotification,
+  signature_request_delivered: emailNotification,
+  signature_request_opened: emailNotification,
   signature_request_delivery_failed: {
     ...signerName,
     signer_email: signer.email,
@@ -196,7 +203,7 @@ function sampleEvent(event: string) {
     : documentEvents.includes(event)
       ? document
       : (event.startsWith('signer_') && event !== 'signer_created') ||
-          event === 'signature_request_delivery_failed'
+          event.startsWith('signature_request_')
         ? signer
         : user;
   const object = event.startsWith('template_')
@@ -220,7 +227,7 @@ function sampleEvent(event: string) {
   return event === 'document_ready' ||
     event.startsWith('document_contract_') ||
     documentEvents.includes(event) ||
-    event === 'signature_request_delivery_failed'
+    event.startsWith('signature_request_')
     ? {
         ...output,
         ...Object.fromEntries(

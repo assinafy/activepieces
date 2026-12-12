@@ -43,6 +43,7 @@ const output = {
   id: 'e1',
   name: 'Agreement',
   message: null,
+  team_id: null,
   documents: [
     {
       id: 'd1',
@@ -164,7 +165,7 @@ describe.each([
     });
   });
   test('maps embedded signing from the request form and reports it in the output', async () => {
-    replyData({ ...apiDocument, assignment: null });
+    replyData({ ...apiDocument, status: 'metadata_ready', assignment: null });
     workspace();
     replyData([apiSigner]);
     replyData({
@@ -415,6 +416,15 @@ describe('envelope preflight', () => {
       ...input,
       signers: [
         { id: 's1', verification_method, notification_methods: [notification] },
+      ],
+    };
+    expect(assinafyEnvelopes.parse(body)).toEqual(body);
+  });
+  test('accepts an empty notification list for API inference', () => {
+    const body = {
+      ...input,
+      signers: [
+        { id: 's1', verification_method: 'Email', notification_methods: [] },
       ],
     };
     expect(assinafyEnvelopes.parse(body)).toEqual(body);

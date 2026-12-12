@@ -174,6 +174,21 @@ function documentSignerDropdown(description: string) {
 }
 
 export const assinafyProps = {
+  team: Property.ShortText({
+    displayName: 'Team ID',
+    description:
+      'File the document under this workspace team. Leave empty for workspace-wide visibility.',
+    required: false,
+    advanced: true,
+  }),
+  maxTotalCredits: Property.Number({
+    displayName: 'Maximum Total Credits',
+    description:
+      'Reject the request if it would cost more credits than this amount. Zero permits only free requests.',
+    required: false,
+    min: 0,
+    advanced: true,
+  }),
   envelope: Property.ShortText({
     displayName: 'Envelope ID',
     description: 'Map the ID returned by Create Envelope or Find Envelopes.',

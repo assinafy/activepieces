@@ -5,6 +5,7 @@ import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { assinafyConstants } from '../common/constants';
 import { ApiDocument, assinafyFormat } from '../common/format';
+import { assinafyProps } from '../common/props';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 function uploadFileName({
@@ -47,6 +48,7 @@ export const uploadDocument = createAction({
         'The PDF, DOC, DOCX or ODT file to upload, up to 25 MB. Use a file from a previous step, a public URL or a base64 data URL.',
       required: true,
     }),
+    team_id: assinafyProps.team,
     name: Property.ShortText({
       displayName: 'Document Name',
       description:
@@ -73,6 +75,8 @@ export const uploadDocument = createAction({
         ? 'application/pdf'
         : 'application/octet-stream',
     });
+    if (propsValue.team_id?.trim())
+      form.append('team_id', propsValue.team_id.trim());
     const document = await client.request<ApiDocument>({
       method: HttpMethod.POST,
       path: await client.accountPath('/documents'),

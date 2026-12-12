@@ -3,6 +3,25 @@ import { AssinafyClient } from './client';
 import { ApiDocument, assinafyFormat } from './format';
 import { assinafyValues } from './values';
 
+async function assignmentFor(client: AssinafyClient, documentId: string) {
+  const path = `/documents/${assinafyValues.encodeId(documentId, 'Document')}`;
+  const document = await client.request<ApiDocument>({
+    method: HttpMethod.GET,
+    path,
+  });
+  const assignmentId = document.assignment?.id;
+  if (!assignmentId) {
+    throw new Error(
+      'This document has no signature request yet. Use Request Signatures first.'
+    );
+  }
+  return {
+    documentId: document.id,
+    assignmentId,
+    path: `${path}/assignments/${assinafyValues.encodeId(assignmentId, 'Assignment')}`,
+  };
+}
+
 async function waitWhile({
   client,
   documentId,
@@ -65,6 +84,7 @@ const PROCESSING_CHECKS = 15;
 const PROCESSING_CHECK_MS = 2000;
 
 export const assinafyDocuments = {
+  assignmentFor,
   waitUntilProcessed,
   waitWhile,
 };

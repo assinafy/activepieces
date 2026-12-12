@@ -44,7 +44,7 @@ describe('Upload Document', () => {
   test('posts the file as multipart to the workspace and returns the flattened document', async () => {
     replyData(apiDocument);
     const result = await uploadDocument.run(
-      context({ props: { file: pdf(), name: undefined } })
+      context({ props: { file: pdf(), name: undefined, team_id: ' team_1 ' } })
     );
     expect(result).toEqual(formatDocument(apiDocument));
     const request = sentRequests()[0];
@@ -58,6 +58,7 @@ describe('Upload Document', () => {
     expect(file.type).toBe('application/pdf');
     expect(file.text).toContain('name="file"');
     expect(file.text).toContain('%PDF-1.4 test');
+    expect(file.text).toContain('name="team_id"\r\n\r\nteam_1');
   });
 
   test('uses the chosen name and adds the extension only when it is missing', async () => {
@@ -160,10 +161,20 @@ describe('Upload Document', () => {
 
 describe('Get Document', () => {
   test('reads the document by encoded ID', async () => {
-    replyData(apiDocument);
+    const doc = {
+      ...apiDocument,
+      team_id: 'team_1',
+      envelope: { id: 'env_1', name: 'Agreement' },
+    };
+    replyData(doc);
     await expect(
       getDocument.run(context({ props: { document: 'doc/1' } }))
-    ).resolves.toEqual(formatDocument(apiDocument));
+    ).resolves.toMatchObject({
+      team_id: 'team_1',
+      envelope_id: 'env_1',
+      envelope_name: 'Agreement',
+    });
+    expect(sentRequests()[0].queryParams).toEqual({ expand: 'envelope' });
     expect(sentRequests()[0]).toMatchObject({
       method: HttpMethod.GET,
       url: `${PRODUCTION}/documents/doc%2F1`,
@@ -176,7 +187,13 @@ describe('Find Documents', () => {
     replyData([apiDocument, signedDocument]);
     const result = await findDocuments.run(
       context({
-        props: { search: ' contract ', status: 'certificated', limit: 1 },
+        props: {
+          search: ' contract ',
+          status: 'certificated',
+          limit: 1,
+          method: 'virtual',
+          envelope_id: ' env_1 ',
+        },
       })
     );
     expect(result).toEqual([formatDocument(apiDocument)]);
@@ -184,6 +201,8 @@ describe('Find Documents', () => {
       url: `${PRODUCTION}/accounts/acc_1/documents`,
       queryParams: {
         search: 'contract',
+        method: 'virtual',
+        envelope_id: 'env_1',
         status: 'certificated',
         sort: '-updated_at',
         page: '1',

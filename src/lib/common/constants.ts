@@ -83,6 +83,34 @@ const signerVerificationMethods: Record<
   },
 };
 
+const capacities = {
+  Sign: 'Sign',
+  Approve: 'Approve',
+  Acknowledge: 'Acknowledge',
+  Party: 'Party',
+  Witness: 'Witness',
+  Intervening: 'Intervening',
+  Receipt: 'Receipt',
+  IssuerEndorserGuarantor: 'Issuer Endorser Guarantor',
+  IssuerEndorserGuarantorSurety: 'Issuer Endorser Guarantor Surety',
+  Surety: 'Surety',
+  PartySurety: 'Party Surety',
+  JointDebtor: 'Joint Debtor',
+  PartyJointDebtor: 'Party Joint Debtor',
+  ContractingParty: 'Contracting Party',
+  ContractedParty: 'Contracted Party',
+  Landlord: 'Landlord',
+  Tenant: 'Tenant',
+  Buyer: 'Buyer',
+  Seller: 'Seller',
+  AttorneyInFact: 'Attorney In Fact',
+  LegalRepresentative: 'Legal Representative',
+  Employer: 'Employer',
+  Employee: 'Employee',
+};
+
+const reminders = { daily: 'Daily', weekly: 'Weekly' };
+
 const webhookEventLabels: Record<string, string> = {
   document_ready: 'Document signed by all signers',
   document_contract_updated: 'Contract terms updated',
@@ -106,6 +134,8 @@ const webhookEventLabels: Record<string, string> = {
   document_expiring: 'Signing deadline approaching',
   document_expired: 'Signing deadline passed',
   signature_reminder_sent: 'Signature reminder sent',
+  signature_request_delivered: 'Signature email delivered',
+  signature_request_opened: 'Signature email opened or clicked',
   signature_request_delivery_failed: 'Signature request delivery failed',
   signer_created: 'Signer created',
   signer_email_verified: 'Signer verified their email',
@@ -135,6 +165,8 @@ export const assinafyConstants = {
       value,
     })
   ),
+  capacityOptions: toOptions(capacities),
+  reminderOptions: toOptions(reminders),
   webhookEventLabels,
   webhookEventOptions: toOptions(webhookEventLabels),
   maxUploadBytes: 25 * 1024 * 1024,

@@ -17,6 +17,14 @@ function requestFromRow({
       `${label} must be a set of fields such as Email or WhatsApp Number. Map each field instead of a whole list.`
     );
   }
+  const signAs = row['sign_as'];
+  if (
+    signAs != null &&
+    signAs !== '' &&
+    !assinafyConstants.capacityOptions.some(({ value }) => value === signAs)
+  ) {
+    throw new Error(`${label}: select a valid signer capacity.`);
+  }
   const read = (key: string) => assinafyValues.readText({ record: row, key });
   return {
     label,
@@ -25,6 +33,7 @@ function requestFromRow({
     whatsapp: read('whatsapp'),
     governmentId: read('government_id'),
     verification: read('verification'),
+    signAs: read('sign_as'),
     embedded: row['embedded'],
     step: assinafyValues.readStep({ record: row, key: 'step', label }),
   };
@@ -144,6 +153,7 @@ function validateAssignmentMethod({
   signers: unknown;
 }): void {
   if (
+    method !== undefined &&
     method !== 'virtual' &&
     Array.isArray(signers) &&
     signers.some(
@@ -173,7 +183,9 @@ async function findSigner({
 }): Promise<ApiSigner | undefined> {
   const search = request.email ?? request.fullName;
   if (!search) {
-    return undefined;
+    throw new Error(
+      `${request.label}: add the Full Name. Signers without an email address are found by their name and WhatsApp number.`
+    );
   }
   const email = request.email?.toLowerCase();
   const matches = (signer: ApiSigner) =>
@@ -209,11 +221,6 @@ async function planSigner({
   existing?: ApiSigner;
 }): Promise<SignerPlan> {
   const { label, fullName, email, whatsapp, governmentId } = request;
-  if (!email && !fullName) {
-    throw new Error(
-      `${label}: add the Full Name. Signers without an email address are found by their name and WhatsApp number.`
-    );
-  }
   const existing =
     saved ?? (await findSigner({ client, signersPath, request }));
   const method = methodFor(request);
@@ -360,6 +367,7 @@ function assignmentFields(request: SignerRequest) {
     notification_methods: [method.notification_method],
     ...assinafyValues.compact({
       step: request.step,
+      sign_as: request.signAs,
       embedded: request.embedded,
     }),
   };
@@ -384,6 +392,7 @@ export type SignerRequest = {
   governmentId?: string;
   verification?: string;
   embedded?: unknown;
+  signAs?: string;
   step?: number;
 };
 

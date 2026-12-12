@@ -123,6 +123,16 @@ describe('values', () => {
     );
   });
 
+  test('accepts Unix deadlines in seconds through the last supported instant', () => {
+    for (const value of ['4294967295.75', 4294967295])
+      expect(toIsoDate({ value, label: 'Deadline' })).toBe(
+        '2106-02-07T06:28:15.000Z'
+      );
+    for (const value of ['0', 0])
+      expect(toIsoDate({ value, label: 'Deadline' })).toBeUndefined();
+    for (const value of ['2106-02-07T06:28:16Z', 4294967296, 4294967295000])
+      expect(() => toIsoDate({ value, label: 'Deadline' })).toThrow('2106');
+  });
   test('digits strips formatting', () => {
     expect(digits('+55 (48) 99999-0000')).toBe('5548999990000');
     expect(digits(null)).toBe('');

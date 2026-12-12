@@ -3,6 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiSigner, assinafyFormat } from '../common/format';
+import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const findSigners = createAction({
@@ -38,10 +39,7 @@ export const findSigners = createAction({
     }),
   },
   async run({ auth, propsValue }) {
-    const limit = propsValue.limit ?? 25;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new Error('Maximum Results must be between 1 and 100.');
-    }
+    const limit = assinafyValues.resultLimit(propsValue.limit);
     const search = propsValue.search.trim();
     if (!search) {
       throw new Error('Enter part of a name or email to search for.');

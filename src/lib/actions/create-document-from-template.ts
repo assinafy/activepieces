@@ -195,6 +195,8 @@ export const createDocumentFromTemplate = createAction({
         );
       },
     }),
+    max_total_credits: assinafyProps.maxTotalCredits,
+    team_id: assinafyProps.team,
     document_name: Property.ShortText({
       displayName: 'Document Name',
       description:
@@ -225,6 +227,7 @@ export const createDocumentFromTemplate = createAction({
     }),
   },
   async run({ auth, propsValue }) {
+    assinafyValues.validateCreditLimit(propsValue.max_total_credits);
     const encodedTemplateId = assinafyValues.encodeId(
       propsValue.template,
       'Template'
@@ -342,6 +345,8 @@ export const createDocumentFromTemplate = createAction({
         })),
         editor_fields: editorFields,
         name: propsValue.document_name?.trim(),
+        team_id: propsValue.team_id?.trim(),
+        max_total_credits: propsValue.max_total_credits,
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
         tags: assinafyValues.textList(propsValue.tags),

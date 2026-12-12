@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3
+
+- Add Get Signer Capacities and Get Notification History, plus email delivery and opening events.
+- Support signer capacities and automatic email reminders on signature requests, credit limits on requests and templates, and team placement on uploads and templates.
+- Return envelope details in Get Document, support envelope and method filters in Find Documents, and expose team IDs and signer notification flags.
+- Check document readiness before changing contacts, accept Unix deadlines in seconds and enforce the latest supported expiration date.
+- Block API-key creation through relative Custom API Call paths.
+
 ## 0.3.2
 
 - Send signature-request copy recipients with the current `copy_receiver_ids` API field.
