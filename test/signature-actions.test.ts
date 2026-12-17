@@ -63,6 +63,49 @@ test.each([apiKeyAuth, oauthAuth])(
   }
 );
 describe('Request Signatures', () => {
+  test.each([true, false])(
+    'resolves a dual-capacity signer once and sends scroll=%s',
+    async (scroll) => {
+      replyData(readyDocument);
+      replyData([apiSigner]);
+      replyData(apiAssignment);
+      const result = await requestSignatures.run(
+        context({
+          props: {
+            document: ' doc_1 ',
+            require_scroll_to_end: scroll,
+            signers: [
+              {
+                email: apiSigner.email,
+                sign_as: 'Party',
+                second_sign_as: 'Witness',
+                embedded: true,
+                step: 1,
+              },
+            ],
+          },
+        })
+      );
+      const signer = {
+        id: apiSigner.id,
+        verification_method: 'Email',
+        notification_methods: ['Email'],
+        embedded: true,
+        step: 1,
+      };
+      expect(sentRequests()).toHaveLength(3);
+      expect(sentRequests()[2].body).toEqual({
+        method: 'virtual',
+        require_scroll_to_end: scroll,
+        signers: [
+          { ...signer, sign_as: 'Party' },
+          { ...signer, sign_as: 'Witness' },
+        ],
+      });
+      expect(result).toMatchObject({ document_id: 'doc_1', signer_count: 1 });
+    }
+  );
+
   test.each([
     { status: 'metadata_ready', assignment: apiAssignment },
     { status: 'pending_signature' },
@@ -84,6 +127,20 @@ describe('Request Signatures', () => {
 
   test.each([
     { reminder: 'monthly' },
+    { reminder: false },
+    { require_scroll_to_end: 'true' },
+    { signers: [{ email: apiSigner.email, verification: ['whatsapp'] }] },
+    { signers: [{ email: apiSigner.email, second_sign_as: 'Party' }] },
+    {
+      signers: [
+        { email: apiSigner.email, sign_as: 'Party', second_sign_as: 'Party' },
+      ],
+    },
+    {
+      signers: [
+        { email: apiSigner.email, sign_as: 'Party', second_sign_as: 'unknown' },
+      ],
+    },
     { max_total_credits: -1 },
     { max_total_credits: Infinity },
     { signers: [{ email: apiSigner.email, sign_as: 'Unknown' }] },
@@ -101,7 +158,7 @@ describe('Request Signatures', () => {
             },
           })
         )
-      ).rejects.toThrow(/reminders|Credits|capacity/);
+      ).rejects.toThrow(/reminders|Credits|capacity|Scrolling|verification/);
       expect(sentRequests()).toEqual([]);
     }
   );

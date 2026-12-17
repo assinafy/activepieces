@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assinafyConstants } from './constants';
 import { assinafyValues } from './values';
 
 const id = z.string().trim().min(1);
@@ -53,6 +54,9 @@ const schema = z.strictObject({
     .array(
       z.strictObject({
         id,
+        sign_as: z
+          .enum(assinafyConstants.capacityOptions.map(({ value }) => value))
+          .nullish(),
         verification_method: z
           .enum([
             'Email',

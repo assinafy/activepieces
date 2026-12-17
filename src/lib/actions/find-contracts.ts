@@ -3,6 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiContract, assinafyContracts } from '../common/contracts';
+import { assinafyProps } from '../common/props';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const findContracts = createAction({
@@ -90,13 +91,7 @@ export const findContracts = createAction({
         ],
       },
     }),
-    expand_document: Property.Checkbox({
-      displayName: 'Include Document',
-      description:
-        'Include the original API document object with each contract.',
-      required: false,
-      defaultValue: false,
-    }),
+    expand_document: assinafyProps.expandDocument,
     limit: Property.Number({
       displayName: 'Maximum Results',
       description: 'How many contracts to return, from 1 to 100.',
@@ -115,11 +110,7 @@ export const findContracts = createAction({
       ...filters
     } = assinafyContracts.parse(
       assinafyContracts.filters,
-      Object.fromEntries(
-        Object.entries(propsValue).filter(
-          ([, value]) => value !== undefined && value !== null && value !== ''
-        )
-      )
+      assinafyContracts.optionalFields(propsValue)
     );
     const client = assinafyApi.forAuth(auth);
     return client.listAll<ApiContract>({

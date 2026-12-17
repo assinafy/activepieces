@@ -17,13 +17,23 @@ function requestFromRow({
       `${label} must be a set of fields such as Email or WhatsApp Number. Map each field instead of a whole list.`
     );
   }
-  const signAs = row['sign_as'];
+  for (const capacity of [row['sign_as'], row['second_sign_as']]) {
+    if (
+      capacity != null &&
+      capacity !== '' &&
+      !assinafyConstants.capacityOptions.some(({ value }) => value === capacity)
+    ) {
+      throw new Error(`${label}: select a valid signer capacity.`);
+    }
+  }
   if (
-    signAs != null &&
-    signAs !== '' &&
-    !assinafyConstants.capacityOptions.some(({ value }) => value === signAs)
+    row['second_sign_as'] &&
+    (!row['sign_as'] || row['sign_as'] === row['second_sign_as'])
   ) {
-    throw new Error(`${label}: select a valid signer capacity.`);
+    throw new Error(`${label}: select a different first and second capacity.`);
+  }
+  if (row['verification'] != null && typeof row['verification'] !== 'string') {
+    throw new Error(`${label}: select a valid verification method.`);
   }
   const read = (key: string) => assinafyValues.readText({ record: row, key });
   return {
@@ -34,6 +44,7 @@ function requestFromRow({
     governmentId: read('government_id'),
     verification: read('verification'),
     signAs: read('sign_as'),
+    secondSignAs: read('second_sign_as'),
     embedded: row['embedded'],
     step: assinafyValues.readStep({ record: row, key: 'step', label }),
   };
@@ -393,6 +404,7 @@ export type SignerRequest = {
   verification?: string;
   embedded?: unknown;
   signAs?: string;
+  secondSignAs?: string;
   step?: number;
 };
 

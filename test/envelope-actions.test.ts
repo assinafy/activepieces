@@ -31,6 +31,7 @@ const input = {
   signers: [
     {
       id: 's1',
+      sign_as: 'Party',
       verification_method: 'Email',
       notification_methods: ['Email'],
       embedded: true,
@@ -80,11 +81,15 @@ describe.each([
   test('creates, reads and cancels with the documented paths and untouched payloads', async () => {
     workspace();
     replyData(output);
-    expect(await createEnvelope.run(ctx({ envelope: input }))).toEqual(output);
+    expect(
+      await createEnvelope.run(
+        ctx({ envelope: input, idempotency_key: 'Envelope-1' })
+      )
+    ).toEqual(output);
     expect(sentRequests().at(-1)).toMatchObject({
       method: HttpMethod.POST,
       url: `${PRODUCTION}/accounts/acc_1/envelopes`,
-      headers,
+      headers: { ...headers, 'Idempotency-Key': 'Envelope-1' },
       body: input,
       followRedirects: false,
     });
@@ -200,6 +205,8 @@ describe.each([
     await createDocumentFromTemplate.run(
       ctx({
         template: 'tpl_1',
+        idempotency_key: 'tpl-order-1',
+        sign_as: { role_client: 'Buyer' },
         signers: {
           email_role_client: apiSigner.email,
           embedded_role_client: true,
@@ -207,8 +214,23 @@ describe.each([
         editor_fields: { field_fld_company: 'Example' },
       })
     );
-    expect(sentRequests().at(-1)?.body).toMatchObject({
-      signers: [{ id: apiSigner.id, role_id: 'role_client', embedded: true }],
+    expect(
+      sentRequests()
+        .slice(0, -1)
+        .every((req) => !req.headers?.['Idempotency-Key'])
+    ).toBe(true);
+    expect(sentRequests().at(-1)).toMatchObject({
+      headers: { ...headers, 'Idempotency-Key': 'tpl-order-1' },
+      body: {
+        signers: [
+          {
+            id: apiSigner.id,
+            role_id: 'role_client',
+            embedded: true,
+            sign_as: 'Buyer',
+          },
+        ],
+      },
     });
   });
 });
@@ -324,6 +346,7 @@ describe('envelope preflight', () => {
     { ...input, documents: [] },
     { ...input, max_total_credits: -1 },
     { ...input, reminder: 'monthly' },
+    { ...input, signers: [{ id: 's1', sign_as: 'witness' }] },
     { ...input, extra: true },
     { ...input, signers: [{ id: 's1', step: 1 }] },
     {

@@ -382,6 +382,10 @@ export const newEvent = createTrigger({
       email: context.propsValue.notification_email?.trim(),
       label: 'Delivery Notice Email',
     });
+    const replace = context.propsValue.replace_existing;
+    if (replace != null && typeof replace !== 'boolean') {
+      throw new Error('Replace Existing Webhook must be true or false.');
+    }
     const client = assinafyApi.forTrigger(context.auth);
     await context.store.put(SIGNING_REQUIRED_KEY, true);
     const token =
@@ -398,7 +402,7 @@ export const newEvent = createTrigger({
         webhookUrl: context.webhookUrl,
         events: context.propsValue.events,
         notificationEmail,
-        replace: Boolean(context.propsValue.replace_existing),
+        replace: replace === true,
       });
       await context.store.delete(SECRET_KEY);
       await context.store.delete(ENDPOINT_KEY);
@@ -427,7 +431,7 @@ export const newEvent = createTrigger({
       client,
       body,
       target: ours,
-      oldest: context.propsValue.replace_existing ? endpoints[0] : undefined,
+      oldest: replace ? endpoints[0] : undefined,
       oauth,
       secret:
         ours?.id === (await context.store.get<string>(ENDPOINT_KEY))

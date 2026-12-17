@@ -59,13 +59,15 @@ async function send<T extends HttpMessageBody>({
   const apiOrigin = new URL(credentials.baseUrl).origin;
   let url = `${credentials.baseUrl}${request.path}`;
   let queryParams = compactQuery(request.queryParams);
+  const headers = request.idempotencyKey
+    ? { ...credentials.headers, 'Idempotency-Key': request.idempotencyKey }
+    : credentials.headers;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const { data: response, error } = await tryCatch(() =>
       httpClient.sendRequest<T>({
         method: request.method,
         url,
-        headers:
-          new URL(url).origin === apiOrigin ? credentials.headers : undefined,
+        headers: new URL(url).origin === apiOrigin ? headers : undefined,
         queryParams,
         body: request.body,
         responseType: request.responseType,
@@ -517,6 +519,7 @@ export type AssinafyRequest = {
   method: HttpMethod;
   path: string;
   queryParams?: Record<string, string | number | undefined>;
+  idempotencyKey?: string;
   body?: HttpRequest['body'];
   responseType?: HttpRequest['responseType'];
 };

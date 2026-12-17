@@ -20,6 +20,16 @@ OAuth requests `documents:read documents:write templates:read templates:write ac
 3. Map `id` from **Document Signed**, or `document_id` from **New Event**, into **Download Document**. Download `certificated` for the certified PDF; also download `pades` to preserve ICP-Brasil signatures.
 4. For contracts, run **Set Contract Terms** after creation, store an external reference, route `document_contract_*` events, use **Find Contracts** to reconcile missed events, and pass the last `updated_at` into writes. Use **Get Related Contracts** for the complete amendment/renewal/termination family.
 
+### Example sending and collection flow
+
+Map the order PDF to `file` in **Upload Document**. Use its returned `id` as `document` in **Request Signatures**. Use one row for a person signing in two capacities.
+
+```json
+{"document":"doc_1","signers":[{"full_name":"Maria Silva","email":"maria@example.com","sign_as":"Party","second_sign_as":"Witness"}],"require_scroll_to_end":true}
+```
+
+Save `document_id` and `assignment_id` on the order. **Get Signer Capacities** returns two rows with the same `signer_id`. **Get Notification History** tracks the invitation. In the collection flow, look up the order by `document_id` when `document_ready` arrives. Pass that ID and `file_type=certificated` to **Download Document**, upload `file` to storage, and write its link to the order. Use the document ID as the storage key to avoid duplicate files.
+
 ## Verification, invitations and order
 
 | Piece value | API verification | Notification | Requirements |
@@ -40,12 +50,12 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Action | Inputs | Assinafy request |
 |---|---|---|
 | Upload Document | `file`, `name?`, `team_id?` | `POST /accounts/{accountId}/documents`; multipart PDF, DOC, DOCX or ODT `file`, up to 25 MB, optional multipart text field `team_id` |
-| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?`, `reminder?`, `max_total_credits?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email","notification_methods":["Email"],"step":1,"embedded":false,"sign_as":"Witness"}],"message":"…","expires_at":"ISO-8601","reminder":"weekly","max_total_credits":1.5,"copy_receiver_ids":["signer-id"]}` |
-| Create Document from Template | `template`, dynamic `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?`, `team_id?`, `max_total_credits?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"],"team_id":"team_1","max_total_credits":1.5}` |
+| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?`, `reminder?`, `require_scroll_to_end?`, `max_total_credits?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email","notification_methods":["Email"],"step":1,"embedded":false,"sign_as":"Witness"}],"message":"…","expires_at":"ISO-8601","reminder":"weekly","require_scroll_to_end":true,"max_total_credits":1.5,"copy_receiver_ids":["signer-id"]}` |
+| Create Document from Template | `template`, dynamic `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?`, `team_id?`, `max_total_credits?`, `sign_as?`, `idempotency_key?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false,"sign_as":"Seller"}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"],"team_id":"team_1","max_total_credits":1.5}` |
 | Get Document | `document` | `GET /documents/{documentId}?expand=envelope` |
 | Get Signer Capacities | `document` | `GET /documents/{documentId}/signer-capacities` → `[{signer_id,sign_as}]` |
 | Get Notification History | `document` | `GET /documents/{documentId}/notification-history` → `[{signer_id,notification_history:[Delivery]}]` |
-| Find Documents | `search?`, `status?`, `envelope_id?`, `method?`, `limit?` | paginated `GET /accounts/{accountId}/documents?search=…&status=…&envelope_id=…&method=virtual&sort=-updated_at` |
+| Find Documents | `search?`, `status?`, `envelope_id?`, `method?`, `tags?`, `limit?` | paginated `GET /accounts/{accountId}/documents?search=…&status=…&envelope_id=…&method=virtual&tags=tag_1,tag_2&sort=-updated_at` |
 | Download Document | `document`, `file_type`, `file_name?` | `GET /documents/{documentId}/download/{original\|certificated\|certificate-page\|bundle\|pades}`; binary response, HTTPS redirects only |
 | Resend Signature Request | `document`, `signer` | `GET /documents/{documentId}`, then `PUT /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/resend`; no body |
 | Update Signing Deadline | `document`, `expires_at?` | `GET /documents/{documentId}`, then `PUT /documents/{documentId}/assignments/{assignmentId}/reset-expiration`; `{"expires_at":"ISO-8601"}` or `{"expires_at":null}` to remove it |
@@ -55,11 +65,11 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Update Signer | `signer`, `full_name?`, `email?`, `whatsapp?`, `government_id?` | `PUT /accounts/{accountId}/signers/{signerId}` with the nonempty fields above |
 | Find Contracts | `search?`, `status[]?`, `counterparty?`, `end_date_from?`, `end_date_to?`, `ending_within_days?`, `external_system?`, `external_id?`, `sort?`, `expand_document?`, `limit?` | paginated `GET /accounts/{accountId}/contracts` with the supplied filters; `status` is comma-separated and `expand=document` is optional |
 | Get Contract | `document` | `GET /accounts/{accountId}/documents/{documentId}/contract` |
-| Get Related Contracts | `document` | `GET /accounts/{accountId}/documents/{documentId}/contract/related` |
+| Get Related Contracts | `document`, `expand_document?` | `GET /accounts/{accountId}/documents/{documentId}/contract/related` with `?expand=document` when enabled |
 | Set Contract Terms | `document`, `terms` | `PUT /accounts/{accountId}/documents/{documentId}/contract`; body is the validated `terms` object below |
 | Renew Contract | `document`, `renewal` | `POST /accounts/{accountId}/documents/{documentId}/contract/renew`; `{"term":1,"end_date":"YYYY-MM-DD","value":0\|null,"updated_at":"ISO-8601"}`; `term` or `end_date` is required |
 | Terminate Contract | `document`, `reason?`, `updated_at?` | `POST /accounts/{accountId}/documents/{documentId}/contract/terminate`; `{"reason":"…"\|null,"updated_at":"ISO-8601"}` |
-| Create Envelope | `envelope` JSON | `POST /accounts/{accountId}/envelopes`; validated `EnvelopeInput` below; existing signer IDs and processed documents required |
+| Create Envelope | `envelope` JSON, `idempotency_key?` | `POST /accounts/{accountId}/envelopes`; validated `EnvelopeInput` below; existing signer IDs and processed documents required |
 | Find Envelopes | `search?`, `status?` (`open` or `closed`), `limit?` | paginated `GET /accounts/{accountId}/envelopes`; name search, newest first |
 | Get Envelope | `envelope` ID | `GET /accounts/{accountId}/envelopes/{envelopeId}` |
 | Cancel Envelope | `envelope` ID | `PUT /accounts/{accountId}/envelopes/{envelopeId}/cancel`; no body; notifies recipients of documents it cancels |
@@ -67,11 +77,17 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Create Embed Session | `document`, `signer` | `GET /documents/{documentId}`, then `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/embed-sessions`; no body |
 | Custom API Call | `method`, `url.url`, `queryParams?`, `headers?`, `body_type?`, `body.data?`, `response_is_binary?`, `failsafe?`, `timeout?`, `followRedirects=false` | Any Assinafy path except API-key creation. Credentials are rejected for off-origin URLs; certificate assignments are preflighted. Returns raw `{status,headers,body}`. |
 
-Request Signatures rows use `{full_name?,email?,whatsapp?,government_id?,verification?,step?,embedded?,sign_as?}`; copy-recipient rows use `{email,full_name?}`. Template role keys belong in `signers`, and `field_{fieldId}` keys belong in `editor_fields`.
+Request Signatures rows use `{full_name?,email?,whatsapp?,government_id?,verification?,step?,embedded?,sign_as?,second_sign_as?}`; copy-recipient rows use `{email,full_name?}`. Template role keys belong in `signers`, and `field_{fieldId}` keys belong in `editor_fields`.
+
+In **Request Signatures**, `second_sign_as` requires a different first `sign_as`. The action sends two entries with the same ID, verification, channel, step and embedded setting. The person receives one invitation and signs once. Set the boolean `require_scroll_to_end` to require scrolling before signing. The certificate records the signer’s declaration that they scrolled.
+
+For templates, `sign_as` maps signing role IDs to capacities, for example `{"role_1":"Seller"}`. On envelopes, `signers[].sign_as` applies to every document that signer signs. **Find Documents** matches all comma-separated tag IDs in `tags`. Template creation takes tag names of up to 64 characters.
+
+**Create Document from Template** and **Create Envelope** send `idempotency_key` in the `Idempotency-Key` header. Use a fresh UUID per intended send. After a lost response, retry with the same key and inputs. Keys are case-sensitive, never expire and apply per template or per envelope workspace. For 409 `IdempotencyKeyInUse`, wait for the first request. For 429 `FreePlanEmailLimit`, respect `Retry-After`. For **Request Signatures**, read the document before retrying.
 
 The optional `sign_as` value describes a signer on the certificate page. It defaults to `Sign`. Get Signer Capacities returns the recorded value. Choices are `Sign`, `Approve`, `Acknowledge`, `Party`, `Witness`, `Intervening`, `Receipt`, `IssuerEndorserGuarantor`, `IssuerEndorserGuarantorSurety`, `Surety`, `PartySurety`, `JointDebtor`, `PartyJointDebtor`, `ContractingParty`, `ContractedParty`, `Landlord`, `Tenant`, `Buyer`, `Seller`, `AttorneyInFact`, `LegalRepresentative`, `Employer`, `Employee`.
 
-Set `reminder` to `daily` or `weekly` for up to five automatic email reminders on a paid plan. Omit it to disable reminders. Set `max_total_credits` to a nonnegative ceiling, including zero for free requests only. A higher cost returns 409 `CreditCeilingExceeded`. All envelope documents must share one team or have no team. Leaving `team_id` empty on upload or template creation makes the document visible across the workspace.
+Set `reminder` to `daily` or `weekly` for up to five automatic email reminders on a paid plan. Omit it to disable reminders. Set `max_total_credits` to a nonnegative ceiling, including zero for free requests only. A higher cost returns 409 `CreditCeilingExceeded`. All envelope documents must share one team or have no team. A team template always files documents under its own team. Omit `team_id` or name that team. Otherwise an empty team makes the document visible across the workspace.
 
 Deadlines must be at least one hour ahead. `YYYY-MM-DD` means 23:59 UTC; unzoned datetimes mean UTC. Limits are integers 1–100. Uploads are PDF, DOC, DOCX or ODT, max 2,000 pages. Update Signer leaves empty fields unchanged; use Custom API Call with an explicit `null` where the API permits clearing. Unix seconds are accepted as numbers or numeric strings. The latest deadline is `2106-02-07T06:28:15Z`. Get Document expands `envelope_id` and `envelope_name`. Lists and webhook payloads leave these fields null.
 
@@ -82,7 +98,9 @@ Dedicated actions unwrap `{status:number,message:string,data:T}`. Downloads stor
 ```text
 Custom API Call body_type = none | json | raw | form_data
 form_data = [{fieldName,fieldType:text|file,textFieldValue?,fileFieldValue?}]
-API Document = {resource,id,account_id,team_id,envelope_id?,envelope?:{id,name},template_id,name,status,artifacts,is_closed,signing_url,verification_code,verification_url,decline_reason,declined_by,tags,assignment,pages,has_contract,created_at,updated_at}
+API Tag = {resource,id,name,color,documents_count,templates_count,default_for_templates_count,in_use,created_at,updated_at}
+API Document = {resource,id,account_id,team_id,envelope_id?,envelope?:{id,name},template_id,name,status,artifacts,is_closed,signing_url,verification_code,verification_url,decline_reason,declined_by,tags:[Tag],assignment,pages:[DocumentPage],has_contract,created_at,updated_at}
+Upload Document / Create Document from Template / Get Document → DocumentOutput
 API Assignment = {resource,id,document_id,created_at,sender_email,method,expires_at,message,signers:[AssignmentSigner],copy_receivers,items:[AssignmentItem],summary:AssignmentSummary,signing_urls:[SigningUrl]}
 AssignmentSummary = {signer_count,completed_count,signers}
 AssignmentItem = {id,completed,display_settings,field,page,signer,value}
@@ -93,12 +111,12 @@ API Signer = {resource,id,full_name,email,whatsapp_phone_number,government_id,la
 DocumentOutput = {id,name,status,status_label,is_closed,has_contract,account_id,team_id,envelope_id,envelope_name,template_id,page_count,tags,available_files,signing_url,verification_code,verification_url,decline_reason,declined_by_name,declined_by_email,created_at,updated_at,assignment_id,signature_method,expires_at,signer_count,signed_count,signer_emails,signers:[AssignmentSignerOutput]}
 Delivery = {event,status:sent|delivered|opened|failed,error_code,error_message,sent_at,failed_at,delivered_at,opened_at}
 AssignmentSignerOutput = {id,full_name,email,whatsapp_phone_number,step,verification_method,notified,notification_method,identity_verification_status,signed,signing_url,embedded}
-Request Signatures / Update Deadline = {document_id,message,sender_email,assignment_id,signature_method,expires_at,signer_count,signed_count,signer_emails,signers:[AssignmentSignerOutput]}
+Request Signatures / Update Signing Deadline = {document_id,message,sender_email,assignment_id,signature_method,expires_at,signer_count,signed_count,signer_emails,signers:[AssignmentSignerOutput]}
 Find Signers = [SignerOutput]    Find Documents = [DocumentOutput]
 Find Contracts = [Contract]      Find Envelopes = [Envelope]
 Create/Update Signer → SignerOutput = {id,full_name,email,whatsapp_phone_number,has_accepted_terms} (CPF/CNPJ intentionally omitted from piece output)
 Download = {file,file_name,file_type,size_bytes,document_id,document_name,document_status}
-Resend = {sent,document_id,assignment_id,signer_id}; Delete = {deleted,document_id}
+Resend API = {is_sent,document_id,signer_id} → {sent,document_id,assignment_id,signer_id}; Delete = {deleted,document_id}
 ```
 
 Contract reads/writes return the API `data` unchanged, preserving nulls, nested objects and future fields:
@@ -116,7 +134,7 @@ Envelope flow: upload each PDF → wait with **Get Document** until every status
 Embedded flow: configure an allowed origin in Assinafy → set `embedded: true` on a Request Signatures row, `embedded_{roleId}: true` on a template role, or an envelope signer → **Create Embed Session** when the recipient opens your app → load `url` in an iframe within five minutes. Each URL is single-use. Email/WhatsApp verification and the normal invitation still apply; certificates and biometrics cannot be embedded. The signer access code is exchanged only by Assinafy's embed page. Origin management requires an API key; session creation supports OAuth with `documents:write`. An absent signing-URL entry leaves the flattened `embedded` field null, including signers whose turn has not started.
 
 ```text
-EnvelopeInput = {name, message?:string|null, max_total_credits?:number>=0, reminder?:daily|weekly|null, signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean}], documents:[EnvelopeDocumentInput]}
+EnvelopeInput = {name, message?:string|null, max_total_credits?:number>=0, reminder?:daily|weekly|null, signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean,sign_as?:string|null}], documents:[EnvelopeDocumentInput]}
 EnvelopeDocumentInput = {id, signer_ids:[id], method?:virtual|collect, entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}], expires_at?:ISO-string|Unix-seconds|null, copy_receiver_ids?:[id]}
 Envelope = {resource?,id,name,message,team_id,documents:[{id,position,name,status,artifacts:{artifactName:url},signers:[{id,full_name,email,whatsapp_phone_number,completed,signed_at}]}],counts:{status:count}|null,signing_urls:[{signer_id,url:string|null,embedded:boolean}],created_at}
 Cancel Envelope = [{id,status,cancelled:boolean}]
@@ -133,7 +151,7 @@ Additional operations use **Custom API Call**, with `followRedirects=false` and 
 | Operation | Method/path and complete body | `data` |
 |---|---|---|
 | Estimate request | `POST /documents/{documentId}/assignments/estimate-cost`, `{method:"virtual",signers:[{verification_method,notification_methods}]}` | `CostEstimate` |
-| Estimate template | `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`, `{signers:[{role_id,verification_method?,notification_methods?}]}` | `CostEstimate` |
+| Estimate template | `POST /accounts/{accountId}/templates/{templateId}/documents/estimate-cost`, `{signers:[{role_id,verification_method?,notification_methods?,sign_as?}]}` | `CostEstimate` |
 | Estimate reminder | `POST /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/estimate-resend-cost` / `POST E/{id}/signers/{signerId}/estimate-resend-cost` | `{total,breakdown:[{code,name,cost}],credit_balance,has_sufficient_credits}` |
 | Move to team | `PUT /documents/{documentId}/team` / `PUT E/{id}/team`, `{team_id:string\|null}` | `Document` / `Envelope` |
 | Estimate envelope | `POST E/estimate-cost`, `EnvelopeInput` | `CostEstimate`; no send or charge |

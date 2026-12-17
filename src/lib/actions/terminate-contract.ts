@@ -41,14 +41,10 @@ export const terminateContract = createAction({
     const documentId = assinafyValues.encodeId(propsValue.document, 'Document');
     const body = assinafyContracts.parse(
       assinafyContracts.termination,
-      Object.fromEntries(
-        Object.entries({
-          reason: propsValue.reason,
-          updated_at: propsValue.updated_at,
-        }).filter(
-          ([, value]) => value !== undefined && value !== null && value !== ''
-        )
-      )
+      assinafyContracts.optionalFields({
+        reason: propsValue.reason,
+        updated_at: propsValue.updated_at,
+      })
     );
     const client = assinafyApi.forAuth(auth);
     return client.request<ApiContract>({

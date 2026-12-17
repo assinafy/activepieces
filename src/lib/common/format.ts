@@ -237,6 +237,7 @@ export type ApiDocument = {
 };
 
 export type ApiTemplate = {
+  team_id?: string | null;
   id: string;
   name?: string;
   document_name?: string | null;

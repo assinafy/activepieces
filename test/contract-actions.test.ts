@@ -60,7 +60,7 @@ const cases = [
   { action: getContract, props: {}, method: HttpMethod.GET, suffix: '' },
   {
     action: getRelatedContracts,
-    props: {},
+    props: { expand_document: true },
     method: HttpMethod.GET,
     suffix: '/related',
   },
@@ -103,6 +103,10 @@ describe.each([
           })
         )
       ).resolves.toEqual(contract);
+      if (suffix === '/related')
+        expect(sentRequests().at(-1)?.queryParams).toEqual({
+          expand: 'document',
+        });
       expect(sentRequests().at(-1)).toMatchObject({
         method,
         url: `${PRODUCTION}/accounts/acc_1/documents/doc%2F1/contract${suffix}`,
@@ -424,6 +428,17 @@ describe('contract input validation', () => {
 });
 
 describe('contract listing and conflicts', () => {
+  test('only expands a related document when requested', async () => {
+    replyData(contract);
+    await getRelatedContracts.run(context({ props: { document: 'doc_1' } }));
+    expect(sentRequests()[0].queryParams).toBeUndefined();
+    await expect(
+      getRelatedContracts.run(
+        context({ props: { document: 'doc_1', expand_document: 'false' } })
+      )
+    ).rejects.toThrow('Include Document');
+    expect(sentRequests()).toHaveLength(1);
+  });
   test('defaults filters, omits empty values, and returns an empty list', async () => {
     replyData([]);
     await expect(

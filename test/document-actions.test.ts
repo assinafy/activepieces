@@ -193,6 +193,7 @@ describe('Find Documents', () => {
           limit: 1,
           method: 'virtual',
           envelope_id: ' env_1 ',
+          tags: ' t1,t2 ',
         },
       })
     );
@@ -203,6 +204,7 @@ describe('Find Documents', () => {
         search: 'contract',
         method: 'virtual',
         envelope_id: 'env_1',
+        tags: 't1,t2',
         status: 'certificated',
         sort: '-updated_at',
         page: '1',

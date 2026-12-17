@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.4
+
+- Support signer capacities on templates and envelopes, two capacities for a single signature request signer, and optional scrolling before signing.
+- Accept idempotency keys for template and envelope creation.
+- Filter documents by tag IDs and optionally include the root document in Get Related Contracts.
+- Validate template teams, tag lengths and signing fields before changing contacts. Require a boolean for webhook replacement.
+
 ## 0.3.3
 
 - Add Get Signer Capacities and Get Notification History, plus email delivery and opening events.

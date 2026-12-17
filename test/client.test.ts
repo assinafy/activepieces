@@ -382,6 +382,23 @@ describe('paging', () => {
 });
 
 describe('errors', () => {
+  test('preserves the API error on a binary download', async () => {
+    replyError({
+      status: 403,
+      body: Buffer.from(
+        JSON.stringify({ message: 'Not available', code: 'PlanRestricted' })
+      ),
+    });
+    await expect(
+      assinafyApi
+        .forAuth(apiKeyAuth as never)
+        .download('/documents/doc_1/download/pades')
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'PlanRestricted',
+      message: expect.stringContaining('Not available'),
+    });
+  });
   const client = assinafyClient(apiKeyAuth as never);
 
   test('uses the API message, validation details and a hint, never the request body', async () => {

@@ -32,6 +32,30 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Create Document from Template form', () => {
+  test('offers capacities only for signing roles', async () => {
+    const { sign_as } = createDocumentFromTemplate.props;
+    replyData([
+      {
+        ...apiTemplate,
+        roles: [
+          ...apiTemplate.roles,
+          { id: 'copy', assignment_type: 'CopyReceiver' },
+          { id: 'other' },
+        ],
+      },
+    ]);
+    const options = await sign_as.props(
+      { auth: apiKeyAuth as never, template: 'tpl_1' },
+      ctx
+    );
+    expect(Object.keys(options)).toEqual(['role_client', 'other']);
+    expect(options['role_client'].displayName).toBe('Client');
+    expect(options['other'].displayName).toBe('other');
+    expect(
+      await sign_as.props({ auth: undefined, template: undefined }, ctx)
+    ).toEqual({});
+  });
+
   test('shows contact, CPF, verification and order inputs for each non-editor role', async () => {
     replyData([apiTemplate]);
     const props = await signers.props(
@@ -366,6 +390,8 @@ describe('Create Document from Template', () => {
             verification_role_client: 'certificate_email',
             step_role_client: '1',
           },
+          sign_as: { role_client: 'Witness' },
+          idempotency_key: 'Key-123',
           team_id: ' team_1 ',
           max_total_credits: 1.25,
           document_name: ' NDA - Acme.pdf ',
@@ -384,10 +410,12 @@ describe('Create Document from Template', () => {
     expect(sentRequests()[3]).toMatchObject({
       method: HttpMethod.POST,
       url: `${PRODUCTION}/accounts/acc_1/templates/tpl_1/documents`,
+      headers: { 'Idempotency-Key': 'Key-123', 'X-Api-Key': 'test-api-key' },
       body: {
         signers: [
           {
             role_id: 'role_client',
+            sign_as: 'Witness',
             id: 'sig_client',
             verification_method: 'DigitalCertificate',
             notification_methods: ['Email'],
@@ -402,6 +430,57 @@ describe('Create Document from Template', () => {
         tags: ['Contracts', 'NDA'],
       },
     });
+  });
+
+  test.each([
+    [{ team_id: 'other' }, 'team'],
+    [{ sign_as: ['Witness'] }, 'capacity'],
+    [{ sign_as: { old_role: 'Witness' } }, 'capacity'],
+    [{ tags: ['x'.repeat(65)] }, 'tag names'],
+    [{ idempotency_key: 'a\nb' }, 'idempotency key'],
+    [
+      {
+        signers: {
+          email_role_client: apiSigner.email,
+        },
+        sign_as: { role_client: 'Invalid' },
+      },
+      'capacity',
+    ],
+  ] as const)(
+    'rejects invalid template options before signer changes %#',
+    async (props, message) => {
+      replyData([{ ...apiTemplate, team_id: 'team_1' }]);
+      await expect(
+        createDocumentFromTemplate.run(
+          context({ props: { template: apiTemplate.id, ...props } })
+        )
+      ).rejects.toThrow(message);
+      expect(sentRequests().every(({ method }) => method === 'GET')).toBe(true);
+    }
+  );
+
+  test('checks every signing role owns a field before resolving contacts for a collect template', async () => {
+    replyData([
+      {
+        ...twoRoleTemplate,
+        pages: [{ fields: [{ role_id: 'role_a', field_id: 'f1' }] }],
+      },
+    ]);
+    await expect(
+      createDocumentFromTemplate.run(
+        context({
+          props: {
+            template: 'tpl_1',
+            signers: {
+              email_role_a: 'a@example.com',
+              email_role_b: 'b@example.com',
+            },
+          },
+        })
+      )
+    ).rejects.toThrow('every signing role');
+    expect(sentRequests()).toHaveLength(1);
   });
 
   test('rejects a certificate signer when the template has placed fields', async () => {

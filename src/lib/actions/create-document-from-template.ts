@@ -43,6 +43,10 @@ function isCopyReceiverRole(role: TemplateRole): boolean {
   return role.assignment_type?.toLowerCase() === 'copyreceiver';
 }
 
+function isSigningRole(role: TemplateRole): boolean {
+  return !isEditorRole(role) && !isCopyReceiverRole(role);
+}
+
 function templateEditorFields(template: ApiTemplate | undefined) {
   const editorRoleIds = new Set(
     (template?.roles ?? []).filter(isEditorRole).map((role) => role.id)
@@ -152,7 +156,7 @@ export const createDocumentFromTemplate = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Generate a new Assinafy document from a ready template and send it for signature in one step, filling signer roles with contacts given by email or WhatsApp (created if missing) and every editor field. Copy receiver roles are optional. Use Upload Document plus Request Signatures for a PDF that is not a template. Each call creates and sends a new document, so do not retry blindly.',
+      'Generate a new Assinafy document from a ready template and send it for signature in one step, filling signer roles with contacts given by email or WhatsApp (created if missing) and every editor field. Copy receiver roles are optional. Use Upload Document plus Request Signatures for a PDF that is not a template. Reuse the original idempotency key and inputs when retrying a send.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.document,
@@ -175,6 +179,27 @@ export const createDocumentFromTemplate = createAction({
         return Object.fromEntries(roles.flatMap(roleInputs));
       },
     }),
+    sign_as: Property.DynamicProperties({
+      auth: assinafyAuth,
+      displayName: 'Signer Capacities',
+      description:
+        'Choose how each signing role appears on the certificate page. Defaults to ordinary signing.',
+      required: false,
+      refreshers: ['template'],
+      props: async ({ auth, template }): Promise<InputPropertyMap> => {
+        const found = await loadTemplate({ auth, template });
+        return Object.fromEntries(
+          (found?.roles ?? []).filter(isSigningRole).map((role) => [
+            role.id,
+            Property.StaticDropdown({
+              displayName: role.name ?? role.id,
+              required: false,
+              options: { options: assinafyConstants.capacityOptions },
+            }),
+          ])
+        );
+      },
+    }),
     editor_fields: Property.DynamicProperties({
       auth: assinafyAuth,
       displayName: 'Template Fields',
@@ -195,6 +220,7 @@ export const createDocumentFromTemplate = createAction({
         );
       },
     }),
+    idempotency_key: assinafyProps.idempotencyKey,
     max_total_credits: assinafyProps.maxTotalCredits,
     team_id: assinafyProps.team,
     document_name: Property.ShortText({
@@ -228,6 +254,13 @@ export const createDocumentFromTemplate = createAction({
   },
   async run({ auth, propsValue }) {
     assinafyValues.validateCreditLimit(propsValue.max_total_credits);
+    const idempotencyKey = assinafyValues.idempotencyKey(
+      propsValue.idempotency_key
+    );
+    const tags = assinafyValues.textList(propsValue.tags);
+    if (tags.some((tag) => [...tag.replace(/\s+/g, ' ')].length > 64)) {
+      throw new Error('Use tag names of at most 64 characters.');
+    }
     const encodedTemplateId = assinafyValues.encodeId(
       propsValue.template,
       'Template'
@@ -245,6 +278,12 @@ export const createDocumentFromTemplate = createAction({
         'This template is not ready. Wait for processing to finish in Assinafy.'
       );
     }
+    const teamId = propsValue.team_id?.trim();
+    if (template.team_id && teamId && template.team_id !== teamId) {
+      throw new Error(
+        'Use the team of the selected template or leave Team ID empty.'
+      );
+    }
     const roleValues = propsValue.signers ?? {};
     const read = (key: string) =>
       assinafyValues.readText({ record: roleValues, key });
@@ -256,46 +295,60 @@ export const createDocumentFromTemplate = createAction({
             read(`${key}_${role.id}`)
           ))
     );
-    if (roles.length === 0) {
+    const signingRoles = roles.filter(isSigningRole);
+    if (!signingRoles.length) {
       throw new Error(
         'This template has no signer roles. Add one in Assinafy before sending documents from it.'
       );
     }
+    const capacities = propsValue.sign_as ?? {};
+    if (
+      !assinafyValues.isRecord(capacities) ||
+      Object.entries(capacities).some(
+        ([id, value]) =>
+          value != null &&
+          value !== '' &&
+          !signingRoles.some((role) => role.id === id)
+      )
+    ) {
+      throw new Error(
+        'Map each capacity to a signing role of the selected template.'
+      );
+    }
     const requests = roles.map((role) => {
       const label = `Role "${role.name ?? role.id}"`;
-      return {
+      const copy = isCopyReceiverRole(role);
+      return assinafySigners.requestFromRow({
         label,
-        email: read(`email_${role.id}`),
-        whatsapp: read(`whatsapp_${role.id}`),
-        fullName: read(`name_${role.id}`),
-        governmentId: read(`cpf_${role.id}`),
-        embedded: isCopyReceiverRole(role)
-          ? undefined
-          : roleValues[`embedded_${role.id}`],
-        verification: isCopyReceiverRole(role)
-          ? undefined
-          : read(`verification_${role.id}`),
-        step: isCopyReceiverRole(role)
-          ? undefined
-          : assinafyValues.readStep({
-              record: roleValues,
-              key: `step_${role.id}`,
-              label,
-            }),
-      };
+        row: {
+          email: read(`email_${role.id}`),
+          whatsapp: read(`whatsapp_${role.id}`),
+          full_name: read(`name_${role.id}`),
+          government_id: read(`cpf_${role.id}`),
+          embedded: copy ? undefined : roleValues[`embedded_${role.id}`],
+          verification: copy
+            ? undefined
+            : roleValues[`verification_${role.id}`],
+          sign_as: copy ? undefined : capacities[role.id],
+          step: copy ? undefined : roleValues[`step_${role.id}`],
+        },
+      });
     });
     assinafySigners.validateContacts(requests);
     assinafySigners.validateSigningOrder(
       requests.filter((_, index) => !isCopyReceiverRole(roles[index]))
     );
-    const signerRoleIds = new Set(
-      (template.roles ?? [])
-        .filter((role) => !isEditorRole(role) && !isCopyReceiverRole(role))
-        .map((role) => role.id)
+    const placed = new Set(
+      (template.pages ?? []).flatMap((page) =>
+        (page.fields ?? []).map((field) => field.role_id)
+      )
     );
-    const hasPlacedFields = (template.pages ?? []).some((page) =>
-      (page.fields ?? []).some((field) => signerRoleIds.has(field.role_id))
-    );
+    const hasPlacedFields = signingRoles.some((role) => placed.has(role.id));
+    if (hasPlacedFields && signingRoles.some((role) => !placed.has(role.id))) {
+      throw new Error(
+        'Place a field for every signing role in the template before sending.'
+      );
+    }
     assinafySigners.validateAssignmentMethod({
       method: hasPlacedFields ? 'collect' : 'virtual',
       signers: requests.map(assinafySigners.assignmentFields),
@@ -334,6 +387,7 @@ export const createDocumentFromTemplate = createAction({
     const resolved = await assinafySigners.resolveAll({ client, requests });
     const document = await client.request<ApiDocument>({
       method: HttpMethod.POST,
+      idempotencyKey,
       path: await client.accountPath(
         `/templates/${encodedTemplateId}/documents`
       ),
@@ -345,11 +399,11 @@ export const createDocumentFromTemplate = createAction({
         })),
         editor_fields: editorFields,
         name: propsValue.document_name?.trim(),
-        team_id: propsValue.team_id?.trim(),
+        team_id: teamId,
         max_total_credits: propsValue.max_total_credits,
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
-        tags: assinafyValues.textList(propsValue.tags),
+        tags,
       }),
     });
     return assinafyFormat.document(document);

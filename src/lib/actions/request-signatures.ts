@@ -85,6 +85,13 @@ export const requestSignatures = createAction({
           required: false,
           options: { options: assinafyConstants.capacityOptions },
         }),
+        second_sign_as: Property.StaticDropdown({
+          displayName: 'Second Capacity',
+          description:
+            'Select a different second capacity for the same signer. Set Sign As first. The signer receives one invitation and signs once.',
+          required: false,
+          options: { options: assinafyConstants.capacityOptions },
+        }),
         government_id: Property.ShortText({
           displayName: 'CPF or CNPJ',
           description:
@@ -121,6 +128,13 @@ export const requestSignatures = createAction({
       advanced: true,
     }),
     max_total_credits: assinafyProps.maxTotalCredits,
+    require_scroll_to_end: Property.Checkbox({
+      displayName: 'Require Scrolling to the End',
+      description:
+        'Require each signer to scroll to the end of the document before signing.',
+      required: false,
+      advanced: true,
+    }),
     reminder: Property.StaticDropdown({
       displayName: 'Automatic Email Reminders',
       description:
@@ -154,9 +168,14 @@ export const requestSignatures = createAction({
   },
   async run({ auth, propsValue }) {
     assinafyValues.validateCreditLimit(propsValue.max_total_credits);
+    const scroll = propsValue.require_scroll_to_end;
+    if (scroll != null && typeof scroll !== 'boolean') {
+      throw new Error('Require Scrolling to the End must be true or false.');
+    }
     const reminder = propsValue.reminder;
     if (
-      reminder &&
+      reminder != null &&
+      reminder !== '' &&
       !assinafyConstants.reminderOptions.some(({ value }) => value === reminder)
     ) {
       throw new Error('Select daily or weekly email reminders.');
@@ -210,10 +229,16 @@ export const requestSignatures = createAction({
         method: 'virtual',
         reminder,
         max_total_credits: propsValue.max_total_credits,
-        signers: signers.map(({ request, signer }) => ({
-          id: signer.id,
-          ...assinafySigners.assignmentFields(request),
-        })),
+        require_scroll_to_end: scroll,
+        signers: signers.flatMap(({ request, signer }) => {
+          const entry = {
+            id: signer.id,
+            ...assinafySigners.assignmentFields(request),
+          };
+          return request.secondSignAs
+            ? [entry, { ...entry, sign_as: request.secondSignAs }]
+            : [entry];
+        }),
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
         copy_receiver_ids: copyReceivers.map(({ signer }) => signer.id),
@@ -234,7 +259,7 @@ export const requestSignatures = createAction({
     }
     return assinafyFormat.assignment({
       assignment,
-      documentId: propsValue.document,
+      documentId: document.id,
     });
   },
 });

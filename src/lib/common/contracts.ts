@@ -144,6 +144,12 @@ const filters = z
     'End date to must be on or after end date from.'
   );
 
+function optionalFields(values: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value != null && value !== '')
+  );
+}
+
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (!result.success) {
@@ -159,6 +165,7 @@ export const assinafyContracts = {
   renewal,
   termination,
   filters,
+  optionalFields,
   parse,
 };
 

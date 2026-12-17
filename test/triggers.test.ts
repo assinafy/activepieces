@@ -65,6 +65,13 @@ const enable = async (props: Record<string, unknown> = {}) => {
   return store;
 };
 
+test('requires a boolean before taking over a webhook', async () => {
+  await expect(enable({ replace_existing: 'false' })).rejects.toThrow(
+    'Replace Existing Webhook'
+  );
+  expect(sendRequest).not.toHaveBeenCalled();
+});
+
 test('keeps webhook registration unchanged when listing endpoints is forbidden', async () => {
   replyError({ status: 403, body: { message: 'Access denied' } });
   await expect(enable({ replace_existing: true })).rejects.toMatchObject({

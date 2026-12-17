@@ -148,6 +148,16 @@ function resultLimit(value: number | undefined): number {
   return limit;
 }
 
+function idempotencyKey(value: string | undefined): string | undefined {
+  if (value == null || value === '') return undefined;
+  if (typeof value !== 'string' || !/^[ -~]+$/.test(value) || !value.trim()) {
+    throw new Error(
+      'Use a nonempty, printable ASCII idempotency key such as a UUID.'
+    );
+  }
+  return value.trim();
+}
+
 function validateCreditLimit(value: number | undefined): void {
   if (value != null && (!Number.isFinite(value) || value < 0)) {
     throw new Error('Maximum Total Credits must be a nonnegative number.');
@@ -228,6 +238,7 @@ export const assinafyValues = {
   compact,
   encodeId,
   digits,
+  idempotencyKey,
   isGovernmentId,
   isCalendarDate,
   isRecord,

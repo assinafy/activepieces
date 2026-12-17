@@ -3,6 +3,8 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiEnvelope, assinafyEnvelopes } from '../common/envelopes';
+import { assinafyProps } from '../common/props';
+import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const createEnvelope = createAction({
@@ -20,10 +22,11 @@ export const createEnvelope = createAction({
   },
   outputSchema: assinafyOutputSchemas.envelope,
   props: {
+    idempotency_key: assinafyProps.idempotencyKey,
     envelope: Property.Json({
       displayName: 'Envelope',
       description:
-        'Object with name, signers and documents. Each document has id and signer_ids; each signer has id and optional verification_method, notification_methods and embedded. Optional message and max_total_credits. See the README for complete payloads.',
+        'Object with name, signers and documents. Each document has id and signer_ids; each signer has id and optional verification_method, notification_methods, sign_as and embedded. Optional message and max_total_credits. See the README for complete payloads.',
       required: true,
     }),
   },
@@ -32,6 +35,7 @@ export const createEnvelope = createAction({
     const client = assinafyApi.forAuth(auth);
     return client.request<ApiEnvelope>({
       method: HttpMethod.POST,
+      idempotencyKey: assinafyValues.idempotencyKey(propsValue.idempotency_key),
       path: await client.accountPath('/envelopes'),
       body,
     });

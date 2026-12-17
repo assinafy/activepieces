@@ -174,10 +174,23 @@ function documentSignerDropdown(description: string) {
 }
 
 export const assinafyProps = {
+  idempotencyKey: Property.ShortText({
+    displayName: 'Idempotency Key',
+    description:
+      'Map a unique key for each new send. Reuse it only to retry that same send after a lost response.',
+    required: false,
+    advanced: true,
+  }),
+  expandDocument: Property.Checkbox({
+    displayName: 'Include Document',
+    description: 'Include the original API document object with each contract.',
+    required: false,
+    defaultValue: false,
+  }),
   team: Property.ShortText({
     displayName: 'Team ID',
     description:
-      'File the document under this workspace team. Leave empty for workspace-wide visibility.',
+      'File the document under a team. Team templates keep their team. Otherwise, leave empty for workspace-wide visibility.',
     required: false,
     advanced: true,
   }),

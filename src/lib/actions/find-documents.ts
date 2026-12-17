@@ -39,6 +39,12 @@ export const findDocuments = createAction({
         options: assinafyConstants.documentStatusOptions,
       },
     }),
+    tags: Property.ShortText({
+      displayName: 'Tag IDs',
+      description:
+        'Comma-separated tag IDs. Results must have every listed tag.',
+      required: false,
+    }),
     envelope_id: { ...assinafyProps.envelope, required: false },
     method: Property.StaticDropdown({
       displayName: 'Signature Method',
@@ -85,6 +91,7 @@ export const findDocuments = createAction({
           search: propsValue.search?.trim(),
           status: propsValue.status,
           method: propsValue.method,
+          tags: propsValue.tags?.trim(),
           envelope_id: propsValue.envelope_id?.trim(),
           sort: '-updated_at',
         },
