@@ -395,7 +395,9 @@ async function toAssinafyError(error: unknown): Promise<Error> {
     code,
     apiMessage(parsed),
     apiDetails(parsed),
-    STATUS_HINTS[status],
+    code === 'PlanRestricted' || code === 'FreePlanEmailLimit'
+      ? undefined
+      : STATUS_HINTS[status],
   ];
   return new AssinafyApiError({
     status,

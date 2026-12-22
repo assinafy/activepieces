@@ -2,6 +2,7 @@ import { ApFile } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import FormData from 'form-data';
 import { deleteDocument } from '../src/lib/actions/delete-document';
+import { cancelDocument } from '../src/lib/actions/cancel-document';
 import { downloadDocument } from '../src/lib/actions/download-document';
 import { findDocuments } from '../src/lib/actions/find-documents';
 import { getDocument } from '../src/lib/actions/get-document';
@@ -386,7 +387,48 @@ describe('Download Document', () => {
   });
 });
 
+test('cancels a pending document and returns its updated state', async () => {
+  const document = {
+    ...apiDocument,
+    status: 'rejected_by_user',
+    is_closed: true,
+  };
+  replyData(document);
+  await expect(
+    cancelDocument.run(context({ props: { document: ' doc/1 ' } }))
+  ).resolves.toEqual(formatDocument(document));
+  expect(sentRequests()).toMatchObject([
+    {
+      method: 'PUT',
+      url: PRODUCTION + '/documents/doc%2F1/cancel',
+      body: undefined,
+    },
+  ]);
+});
+
 describe('Delete Document', () => {
+  test('guards deletion on the server and reports the trimmed document ID', async () => {
+    replyData([]);
+    await expect(
+      deleteDocument.run(
+        context({ props: { document: ' a/b ', unassigned_only: true } })
+      )
+    ).resolves.toEqual({ deleted: true, document_id: 'a/b' });
+    expect(sentRequests()[0]).toMatchObject({
+      method: 'DELETE',
+      url: PRODUCTION + '/documents/a%2Fb',
+      queryParams: { unassigned_only: 'true' },
+    });
+  });
+  test('rejects a mapped string instead of deleting an assigned document', async () => {
+    await expect(
+      deleteDocument.run(
+        context({ props: { document: 'doc', unassigned_only: 'false' } })
+      )
+    ).rejects.toThrow('true or false');
+    expect(sentRequests()).toEqual([]);
+  });
+
   test('deletes by ID', async () => {
     replyData([]);
     await expect(

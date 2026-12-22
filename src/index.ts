@@ -5,6 +5,7 @@ import { createEnvelope } from './lib/actions/create-envelope';
 import { findEnvelopes } from './lib/actions/find-envelopes';
 import { getEnvelope } from './lib/actions/get-envelope';
 import { cancelEnvelope } from './lib/actions/cancel-envelope';
+import { cancelDocument } from './lib/actions/cancel-document';
 import { downloadEnvelope } from './lib/actions/download-envelope';
 import { createEmbedSession } from './lib/actions/create-embed-session';
 import { assinafyApi } from './lib/common/client';
@@ -54,6 +55,7 @@ export const assinafy = createPiece({
     downloadDocument,
     resendSignatureRequest,
     updateSigningDeadline,
+    cancelDocument,
     deleteDocument,
     findSigners,
     createSigner,
@@ -119,7 +121,7 @@ export const assinafy = createPiece({
           }
         }
         if (
-          /\/documents\/[^/]+\/assignments(?:\/estimate-cost)?\/?$/.test(
+          /\/documents\/[^/]+\/(?:assignments(?:\/estimate-cost)?|scheduled-sends)\/?$/.test(
             path
           ) &&
           assinafyValues.isRecord(body)

@@ -28,6 +28,7 @@ import {
 
 const input = {
   name: 'Agreement',
+  allow_handoff: true,
   signers: [
     {
       id: 's1',
@@ -346,6 +347,7 @@ describe('envelope preflight', () => {
     { ...input, documents: [] },
     { ...input, max_total_credits: -1 },
     { ...input, reminder: 'monthly' },
+    { ...input, allow_handoff: 'false' },
     { ...input, signers: [{ id: 's1', sign_as: 'witness' }] },
     { ...input, extra: true },
     { ...input, signers: [{ id: 's1', step: 1 }] },

@@ -40,8 +40,7 @@ export const downloadEnvelope = createAction({
   async run({ auth, propsValue, files }) {
     const id = assinafyValues.encodeId(propsValue.envelope, 'Envelope');
     const type = propsValue.file_type;
-    if (!Object.hasOwn(assinafyConstants.downloadableFiles, type))
-      throw new Error(`Unknown file type "${type}".`);
+    assinafyConstants.downloadableFile(type);
     const client = assinafyApi.forAuth(auth);
     const data = await client.download(
       await client.accountPath(

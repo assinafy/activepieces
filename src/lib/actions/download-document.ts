@@ -47,10 +47,7 @@ export const downloadDocument = createAction({
   },
   async run({ auth, propsValue, files }) {
     const { file_type: fileType } = propsValue;
-    const file = assinafyConstants.downloadableFiles[fileType];
-    if (!Object.hasOwn(assinafyConstants.downloadableFiles, fileType)) {
-      throw new Error(`Unknown file type "${fileType}".`);
-    }
+    const file = assinafyConstants.downloadableFile(fileType);
     const client = assinafyApi.forAuth(auth);
     const documentPath = `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}`;
     const document = await assinafyDocuments.waitWhile({

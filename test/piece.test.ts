@@ -23,6 +23,7 @@ describe('piece metadata', () => {
         'find_envelopes',
         'get_envelope',
         'cancel_envelope',
+        'cancel_document',
         'download_envelope',
         'create_embed_session',
         'delete_document',
@@ -77,11 +78,13 @@ describe('piece metadata', () => {
     }
   });
 
-  test('marks only deletion as destructive and reads as idempotent', () => {
+  test('marks deletions and cancellations as destructive and reads as idempotent', () => {
     const byName = Object.fromEntries(
       handWritten.map((action) => [action.name, action])
     );
     expect(byName['delete_document'].classification).toBe('DESTRUCTIVE');
+    expect(byName['cancel_document'].classification).toBe('DESTRUCTIVE');
+    expect(byName['cancel_envelope'].classification).toBe('DESTRUCTIVE');
     for (const action of handWritten.filter(
       (a) => a.classification === 'READ' || a.classification === 'SEARCH'
     )) {
@@ -290,6 +293,7 @@ describe('Custom API Call', () => {
 
   test.each([
     ['assignments', 'json'],
+    ['scheduled-sends', 'json'],
     ['assignments/estimate-cost', 'raw'],
   ])(
     'refuses collect certificate requests to %s with a stable code',

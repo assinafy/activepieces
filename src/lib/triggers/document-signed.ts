@@ -36,7 +36,7 @@ async function completedAt({
   canRead: () => boolean;
 }): Promise<{ at: number | undefined } | undefined> {
   while (canRead()) {
-    const response = await client.list<unknown>({
+    const { items, pageCount } = await client.listPage<unknown>({
       method: HttpMethod.GET,
       path: `/documents/${encodeURIComponent(document.id)}/activities`,
       queryParams: {
@@ -44,7 +44,7 @@ async function completedAt({
         'per-page': assinafyConstants.pageSize,
       },
     });
-    const activities = response.filter(assinafyValues.isRecord);
+    const activities = items.filter(assinafyValues.isRecord);
     const latest = (event: string) =>
       Math.max(
         0,
@@ -68,10 +68,11 @@ async function completedAt({
     const pageKey = createHash('sha256')
       .update(JSON.stringify(activities))
       .digest('hex');
-    if (
-      activities.length < assinafyConstants.pageSize ||
-      pageKey === activity.previousPage
-    ) {
+    const lastPage =
+      pageCount === undefined
+        ? items.length < assinafyConstants.pageSize
+        : activity.page >= pageCount;
+    if (lastPage || !items.length || pageKey === activity.previousPage) {
       return { at: activity.signedAt || undefined };
     }
     activity.previousPage = pageKey;

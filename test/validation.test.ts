@@ -23,9 +23,11 @@ test('rejects invalid mapped inputs before network mutations', async () => {
   await expect(
     findDocuments.run(context({ props: { method: 'unknown' } }))
   ).rejects.toThrow('valid signature method');
-  await expect(
-    findDocuments.run(context({ props: { status: 'toString' } }))
-  ).rejects.toThrow('valid document status');
+  for (const status of ['toString', ['pending_signature'], false]) {
+    await expect(
+      findDocuments.run(context({ props: { status } }))
+    ).rejects.toThrow('valid document status');
+  }
   await expect(
     deleteDocument.run(context({ props: { document: ' ' } }))
   ).rejects.toThrow('Document ID is required');
@@ -45,12 +47,23 @@ test('rejects invalid mapped inputs before network mutations', async () => {
   await expect(
     updateSigner.run(context({ props: { signer: 'sig_1', whatsapp: '123' } }))
   ).rejects.toThrow('valid WhatsApp');
-  for (const file_type of ['toString', '__proto__', 'constructor']) {
+  for (const file_type of [
+    'toString',
+    '__proto__',
+    'constructor',
+    ['original'],
+  ]) {
     await expect(
       downloadDocument.run(context({ props: { document: 'doc_1', file_type } }))
     ).rejects.toThrow('Unknown file type');
   }
-  for (const events of [[], ['constructor'], ['unknown_event']]) {
+  for (const events of [
+    [],
+    ['constructor'],
+    ['unknown_event'],
+    [['document_ready']],
+    'document_ready',
+  ]) {
     await expect(
       newEvent.onEnable(context({ props: { events } }))
     ).rejects.toThrow('valid webhook event');
@@ -102,6 +115,11 @@ test('validates contacts, typed steps and deadlines through shared helpers', () 
       label: 'Deadline',
     })
   ).toThrow('at least one hour');
+  for (const value of [[0], ['2030-03-01']]) {
+    expect(() =>
+      assinafyValues.toIsoDate({ value: value as never, label: 'Deadline' })
+    ).toThrow('valid date');
+  }
   expect(assinafyValues.toIsoTimestamp(1e20)).toBeNull();
   expect(assinafyValues.toIsoTimestamp('not a date')).toBeNull();
   expect(assinafyFormat.statusLabel('toString')).toBe('toString');

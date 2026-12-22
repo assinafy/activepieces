@@ -152,7 +152,8 @@ export const createDocumentFromTemplate = createAction({
   name: 'create_document_from_template',
   classification: 'WRITE',
   displayName: 'Create Document from Template',
-  description: 'Creates a document from a template and sends it for signature.',
+  description:
+    'Queues a document from a template. Use Get Document or the assignment_created and document_processing_failed events to confirm the outcome.',
   audience: 'both',
   aiMetadata: {
     description:

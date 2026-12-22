@@ -202,7 +202,9 @@ function sampleEvent(event: string) {
     ? account
     : documentEvents.includes(event)
       ? document
-      : (event.startsWith('signer_') && event !== 'signer_created') ||
+      : ['document_approved', 'approval_rejected'].includes(event) ||
+          (event.startsWith('signer_') &&
+            !['signer_created', 'signer_replaced'].includes(event)) ||
           event.startsWith('signature_request_')
         ? signer
         : user;

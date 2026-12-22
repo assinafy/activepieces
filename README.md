@@ -30,6 +30,8 @@ Map the order PDF to `file` in **Upload Document**. Use its returned `id` as `do
 
 Save `document_id` and `assignment_id` on the order. **Get Signer Capacities** returns two rows with the same `signer_id`. **Get Notification History** tracks the invitation. In the collection flow, look up the order by `document_id` when `document_ready` arrives. Pass that ID and `file_type=certificated` to **Download Document**, upload `file` to storage, and write its link to the order. Use the document ID as the storage key to avoid duplicate files.
 
+For a template, save the returned `id` even when the first status is `uploaded` and `assignment_id` is null. Confirm `assignment_created` or check **Get Document** for `pending_signature`. On `document_processing_failed`, send `detail_error_message` to the owner and stop the flow. A failed document stays linked to its idempotency key.
+
 ## Verification, invitations and order
 
 | Piece value | API verification | Notification | Requirements |
@@ -50,7 +52,7 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Action | Inputs | Assinafy request |
 |---|---|---|
 | Upload Document | `file`, `name?`, `team_id?` | `POST /accounts/{accountId}/documents`; multipart PDF, DOC, DOCX or ODT `file`, up to 25 MB, optional multipart text field `team_id` |
-| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `copy_receivers[]?`, `reminder?`, `require_scroll_to_end?`, `max_total_credits?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","signers":[{"id":"…","verification_method":"Email","notification_methods":["Email"],"step":1,"embedded":false,"sign_as":"Witness"}],"message":"…","expires_at":"ISO-8601","reminder":"weekly","require_scroll_to_end":true,"max_total_credits":1.5,"copy_receiver_ids":["signer-id"]}` |
+| Request Signatures | `document`, `signers[]`, `message?`, `expires_at?`, `approvers[]?`, `allow_handoff?`, `copy_receivers[]?`, `reminder?`, `require_scroll_to_end?`, `max_total_credits?` | `POST /documents/{documentId}/assignments`; `{"method":"virtual","approvers":[{"id":"reviewer_1","verification_method":"Email"}],"allow_handoff":true,"signers":[{"id":"signer_1","verification_method":"Email","notification_methods":["Email"],"step":1,"embedded":false,"sign_as":"Witness"}],"message":"…","expires_at":"ISO-8601","reminder":"weekly","require_scroll_to_end":true,"max_total_credits":1.5,"copy_receiver_ids":["signer-id"]}` |
 | Create Document from Template | `template`, dynamic `email/whatsapp/name/cpf/verification/step/embedded_{roleId}`, `field_{fieldId}`, `document_name?`, `message?`, `expires_at?`, `tags[]?`, `team_id?`, `max_total_credits?`, `sign_as?`, `idempotency_key?` | `POST /accounts/{accountId}/templates/{templateId}/documents`; `{"signers":[{"role_id":"…","id":"…","verification_method":"…","notification_methods":["…"],"step":1,"embedded":false,"sign_as":"Seller"}],"editor_fields":[{"field_id":"…","value":"…"}],"name":"…","message":"…","expires_at":"ISO-8601","tags":["…"],"team_id":"team_1","max_total_credits":1.5}` |
 | Get Document | `document` | `GET /documents/{documentId}?expand=envelope` |
 | Get Signer Capacities | `document` | `GET /documents/{documentId}/signer-capacities` → `[{signer_id,sign_as}]` |
@@ -59,7 +61,8 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 | Download Document | `document`, `file_type`, `file_name?` | `GET /documents/{documentId}/download/{original\|certificated\|certificate-page\|bundle\|pades}`; binary response, HTTPS redirects only |
 | Resend Signature Request | `document`, `signer` | `GET /documents/{documentId}`, then `PUT /documents/{documentId}/assignments/{assignmentId}/signers/{signerId}/resend`; no body |
 | Update Signing Deadline | `document`, `expires_at?` | `GET /documents/{documentId}`, then `PUT /documents/{documentId}/assignments/{assignmentId}/reset-expiration`; `{"expires_at":"ISO-8601"}` or `{"expires_at":null}` to remove it |
-| Delete Document | `document` | `DELETE /documents/{documentId}`; no body |
+| Cancel Document | `document` | `PUT /documents/{documentId}/cancel` → `Document` |
+| Delete Document | `document`, `unassigned_only?` | `DELETE /documents/{documentId}` with `?unassigned_only=true` when enabled → `[]` |
 | Find Signers | `search`, `limit?` | paginated `GET /accounts/{accountId}/signers?search=…` |
 | Create Signer | `full_name`, `email?`, `whatsapp?`, `government_id?` | `POST /accounts/{accountId}/signers`; `{"full_name":"…","email":"name@example.com","whatsapp_phone_number":"+5548999990000","government_id":"39053344705"}` |
 | Update Signer | `signer`, `full_name?`, `email?`, `whatsapp?`, `government_id?` | `PUT /accounts/{accountId}/signers/{signerId}` with the nonempty fields above |
@@ -79,6 +82,12 @@ Property keys below are the keys used for mapping. Paths are relative to the `/v
 
 Request Signatures rows use `{full_name?,email?,whatsapp?,government_id?,verification?,step?,embedded?,sign_as?,second_sign_as?}`; copy-recipient rows use `{email,full_name?}`. Template role keys belong in `signers`, and `field_{fieldId}` keys belong in `editor_fields`.
 
+To require approval on a paid plan, map contact IDs from **Find Signers** into `approvers`, for example `[{"id":"reviewer_1","verification_method":"Email"}]`. Use distinct contacts who are separate from signers and copy recipients. Verification defaults to `Email` and also accepts `Whatsapp`. Everyone must approve before the first signing step. Track decisions with `document_approved`. On `approval_rejected`, stop the flow and notify the owner.
+
+On paid plans, `allow_handoff: true` lets a verified email or WhatsApp signer transfer signing once. For **Create Envelope**, set it inside `envelope`. The transfer covers the remaining eligible documents and uses the original invitation channel price. Route `signer_handoff` for transfers by a signer and `signer_replaced` for changes by the sender.
+
+**Cancel Document** keeps the files and history and sets `rejected_by_user`. Cancellation and deletion of pending documents notify signers and the owner. Use **Cancel Envelope** for an open envelope. On **Delete Document**, `unassigned_only: true` makes the server refuse deletion of any assigned document with 409 `DocumentAssigned`. A scheduled send that has yet to run leaves the document unassigned.
+
 In **Request Signatures**, `second_sign_as` requires a different first `sign_as`. The action sends two entries with the same ID, verification, channel, step and embedded setting. The person receives one invitation and signs once. Set the boolean `require_scroll_to_end` to require scrolling before signing. The certificate records the signer’s declaration that they scrolled.
 
 For templates, `sign_as` maps signing role IDs to capacities, for example `{"role_1":"Seller"}`. On envelopes, `signers[].sign_as` applies to every document that signer signs. **Find Documents** matches all comma-separated tag IDs in `tags`. Template creation takes tag names of up to 64 characters.
@@ -96,20 +105,26 @@ Deadlines must be at least one hour ahead. `YYYY-MM-DD` means 23:59 UTC; unzoned
 Dedicated actions unwrap `{status:number,message:string,data:T}`. Downloads store the binary in Activepieces and return a file reference. Custom API Call keeps the raw response. API errors retain HTTP status, message, structured `code`/`errors`, and transport cause. Writes with a transport failure warn that Assinafy may already have received the request.
 
 ```text
+API error = {status,message,code?,errors?:[{field:string|null,code,message}],data?}
 Custom API Call body_type = none | json | raw | form_data
 form_data = [{fieldName,fieldType:text|file,textFieldValue?,fileFieldValue?}]
+GET /accounts/{accountId}/templates?page=1&per-page=50&search=… → [Template]
+Template = {resource,id,team_id,name,document_name,message,status,pages:[TemplatePage],roles:[TemplateRole],tags:[{id,name,color}],default_document_tags:[{id,name,color}],created_at,updated_at}
+TemplatePage = DocumentPage + {fields:[{id,field_id,role_id,label,display_settings,created_at,updated_at}]}
+TemplateRole = {id,name,assignment_type,created_at,updated_at}
 API Tag = {resource,id,name,color,documents_count,templates_count,default_for_templates_count,in_use,created_at,updated_at}
-API Document = {resource,id,account_id,team_id,envelope_id?,envelope?:{id,name},template_id,name,status,artifacts,is_closed,signing_url,verification_code,verification_url,decline_reason,declined_by,tags:[Tag],assignment,pages:[DocumentPage],has_contract,created_at,updated_at}
-Upload Document / Create Document from Template / Get Document → DocumentOutput
+API Document = {resource,id,account_id,team_id,envelope_id?,envelope?:{id,name},template_id,name,status,artifacts,is_closed,signing_url,verification_code,verification_url,decline_reason,declined_by:Signer|null,tags:[{id,name,color}],assignment:Assignment|null,pages:[DocumentPage],has_contract,created_at,updated_at}
+Upload Document / Create Document from Template / Get Document / Cancel Document → DocumentOutput
 API Assignment = {resource,id,document_id,created_at,sender_email,method,expires_at,message,signers:[AssignmentSigner],copy_receivers,items:[AssignmentItem],summary:AssignmentSummary,signing_urls:[SigningUrl]}
 AssignmentSummary = {signer_count,completed_count,signers}
 AssignmentItem = {id,completed,display_settings,field,page,signer,value}
 SigningUrl = {signer_id,url:string|null,embedded:boolean}
 DocumentPage = {id,number,width,height,download_url}
-API AssignmentSigner = Signer + {verification_method,notification_methods,step,notified,identity_verification_status,completed,notification_history}
+API AssignmentSigner = Signer + {verification_method,notification_methods,step,notified,identity_verification_status,completed,notification_history:[Notification]}
+Notification = {event,status:sent|delivered|opened|failed,error_code,error_message,sent_at,failed_at}
 API Signer = {resource,id,full_name,email,whatsapp_phone_number,government_id,language,has_accepted_terms}
 DocumentOutput = {id,name,status,status_label,is_closed,has_contract,account_id,team_id,envelope_id,envelope_name,template_id,page_count,tags,available_files,signing_url,verification_code,verification_url,decline_reason,declined_by_name,declined_by_email,created_at,updated_at,assignment_id,signature_method,expires_at,signer_count,signed_count,signer_emails,signers:[AssignmentSignerOutput]}
-Delivery = {event,status:sent|delivered|opened|failed,error_code,error_message,sent_at,failed_at,delivered_at,opened_at}
+Delivery = Notification + {delivered_at,opened_at}
 AssignmentSignerOutput = {id,full_name,email,whatsapp_phone_number,step,verification_method,notified,notification_method,identity_verification_status,signed,signing_url,embedded}
 Request Signatures / Update Signing Deadline = {document_id,message,sender_email,assignment_id,signature_method,expires_at,signer_count,signed_count,signer_emails,signers:[AssignmentSignerOutput]}
 Find Signers = [SignerOutput]    Find Documents = [DocumentOutput]
@@ -122,6 +137,9 @@ Resend API = {is_sent,document_id,signer_id} → {sent,document_id,assignment_id
 Contract reads/writes return the API `data` unchanged, preserving nulls, nested objects and future fields:
 
 ```text
+Get Contract / Set Contract Terms → Contract | Amendment
+Get Related Contracts → Contract + {amendments:[Amendment]}
+Renew Contract / Terminate Contract → Contract
 Contract = {resource,document_id,status,counterparty_name,counterparty_taxpayer_id,value,currency,start_date,end_date,auto_renew,renewal_term_months,notice_period_days,term,owner_id,metadata,external_references:[{system,id}],document?,amendments?:[Amendment],created_at,updated_at}
 Amendment = {resource,document_id,document_name,parent_document_id,relation_type,number,status,document_status,apply_error,currency,terms,changes,applied_at,created_at,updated_at}
 terms input = {status?,counterparty_name?,counterparty_taxpayer_id?,value?,currency?,start_date?,end_date?,auto_renew?,renewal_term_months?,notice_period_days?,owner_id?,metadata?,external_references?,parent_document_id?,relation_type?,updated_at?}; explicit null clears API-supported fields.
@@ -134,7 +152,7 @@ Envelope flow: upload each PDF → wait with **Get Document** until every status
 Embedded flow: configure an allowed origin in Assinafy → set `embedded: true` on a Request Signatures row, `embedded_{roleId}: true` on a template role, or an envelope signer → **Create Embed Session** when the recipient opens your app → load `url` in an iframe within five minutes. Each URL is single-use. Email/WhatsApp verification and the normal invitation still apply; certificates and biometrics cannot be embedded. The signer access code is exchanged only by Assinafy's embed page. Origin management requires an API key; session creation supports OAuth with `documents:write`. An absent signing-URL entry leaves the flattened `embedded` field null, including signers whose turn has not started.
 
 ```text
-EnvelopeInput = {name, message?:string|null, max_total_credits?:number>=0, reminder?:daily|weekly|null, signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean,sign_as?:string|null}], documents:[EnvelopeDocumentInput]}
+EnvelopeInput = {name, message?:string|null, max_total_credits?:number>=0, allow_handoff?:boolean, reminder?:daily|weekly|null, signers:[{id,verification_method?:Email|Whatsapp|DigitalCertificate|IdDocumentFaceMatchBasic,notification_methods?:[Email|Whatsapp],embedded?:boolean,sign_as?:string|null}], documents:[EnvelopeDocumentInput]}
 EnvelopeDocumentInput = {id, signer_ids:[id], method?:virtual|collect, entries?:[{page_id,fields:[{signer_id,field_id,display_settings:{left,top,width,height,fontSize,fontFamily?,backgroundColor?}}]}], expires_at?:ISO-string|Unix-seconds|null, copy_receiver_ids?:[id]}
 Envelope = {resource?,id,name,message,team_id,documents:[{id,position,name,status,artifacts:{artifactName:url},signers:[{id,full_name,email,whatsapp_phone_number,completed,signed_at}]}],counts:{status:count}|null,signing_urls:[{signer_id,url:string|null,embedded:boolean}],created_at}
 Cancel Envelope = [{id,status,cancelled:boolean}]
@@ -163,13 +181,25 @@ Additional operations use **Custom API Call**, with `followRedirects=false` and 
 | Delete envelope | `DELETE E/{id}`, no body, only after all documents close | `[]`; documents are retained |
 | Allowed origins | `GET O`; `POST O` or `PUT O/{originId}` with `{origin:"https://app.example.com"}`; `DELETE O/{originId}` | list/object `{id,origin,created_at}`; deletion `[]` |
 
+### Scheduling with Custom API Call
+
+Use `S = /accounts/{accountId}/scheduled-sends` and the `documents:write` OAuth scope. Schedule one hour to 90 days ahead on an eligible plan. Each signing deadline must be at least two hours after `send_at`. Scheduling ignores `Idempotency-Key`, so check the list before retrying. Only pending sends can be cancelled or sent early. If the daily email limit delays a send, check `next_attempt_at`.
+
+```text
+POST /documents/{documentId}/scheduled-sends = Request Signatures HTTP body + {send_at:ISO-8601|Unix} → ScheduledSend
+POST S = EnvelopeInput + {send_at:ISO-8601|Unix} → ScheduledSend
+GET S?document_id=doc_1&page=1&per-page=50 → [ScheduledSend]
+PUT S/{id}/cancel or PUT S/{id}/send (no body) → ScheduledSend
+ScheduledSend = {resource,id,type:assignment|envelope,document_ids,status:pending|processing|sent|cancelled|failed,send_at,next_attempt_at,assignment_id,envelope_id,failure_reason,created_at,processed_at}
+```
+
 ## Triggers and webhook payloads
 
 **Document Signed** polls certificated documents, reads `/documents/{id}/activities`, emits each completion once, and returns the flattened document plus the Activepieces dedupe key. It uses a 10-minute lookback, resumes paginated backlogs, and does not treat authorization failures as completions.
 
 **New Event (Instant)** registers `/accounts/{accountId}/webhooks/endpoints` (one slot, up to three on paid plans), or falls back to the legacy subscription endpoints when endpoint listing returns 404. It stores a random URL token and Standard Webhooks `whsec_…` secret, verifies `webhook-id`, `webhook-timestamp`, raw-body HMAC-SHA256 and a five-minute tolerance, dedupes by webhook ID/body ID, and deletes only its own endpoint on disable. **Replace Existing Webhook** reuses the oldest endpoint when slots are full.
 
-Selectable events: `document_ready`, `document_expiring`, `document_expired`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `signature_reminder_sent`, `signature_request_delivered`, `signature_request_opened`, `signature_request_delivery_failed`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
+Selectable events: `document_ready`, `document_expiring`, `document_expired`, `document_contract_updated`, `document_contract_renewal_notice`, `document_contract_expiring`, `document_contract_expired`, `document_contract_renewed`, `document_contract_terminated`, `document_contract_amended`, `document_contract_amendment_updated`, `document_approved`, `approval_rejected`, `signer_handoff`, `signer_replaced`, `signer_signed_document`, `signer_rejected_document`, `user_rejected_document`, `signer_viewed_document`, `signature_requested`, `signature_reminder_sent`, `signature_request_delivered`, `signature_request_opened`, `signature_request_delivery_failed`, `assignment_created`, `document_uploaded`, `document_metadata_ready`, `document_prepared`, `document_processing_failed`, `signer_created`, `signer_email_verified`, `signer_whatsapp_verified`, `signer_data_confirmed`, `signer_identity_verified`, `signer_identity_verification_failed`, `signer_identity_review_required`, `signer_identity_review_approved`, `signer_identity_review_rejected`, `template_created`, `template_processed`, `template_processing_failed`.
 
 ```text
 Webhook body = {id,event,message,payload,origin,created_at,subject,object,account_id}; body timestamps are Unix seconds.

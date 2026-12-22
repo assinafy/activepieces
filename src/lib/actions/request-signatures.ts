@@ -1,5 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
+import { z } from 'zod';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { assinafyConstants } from '../common/constants';
@@ -10,6 +11,13 @@ import { assinafySigners } from '../common/signers';
 import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
+const approverList = z.array(
+  z.strictObject({
+    id: z.string().trim().min(1),
+    verification_method: z.enum(['Email', 'Whatsapp']).default('Email'),
+  })
+);
+
 function missingCopyReceivers({
   assignment,
   requested,
@@ -17,11 +25,22 @@ function missingCopyReceivers({
   assignment: ApiAssignment;
   requested: ApiSigner[];
 }): string[] {
-  const kept = JSON.stringify(assignment.copy_receivers ?? []).toLowerCase();
-  const listed = (value: string | null | undefined) =>
-    Boolean(value) && kept.includes(JSON.stringify(value?.toLowerCase()));
+  const kept = new Set<string>();
+  for (const receiver of assignment.copy_receivers ?? []) {
+    if (typeof receiver === 'string') kept.add(receiver.toLowerCase());
+    if (!assinafyValues.isRecord(receiver)) continue;
+    for (const record of [receiver, receiver['signer']]) {
+      for (const key of ['id', 'signer_id', 'email', 'signer_email']) {
+        const value = assinafyValues.readText({ record, key });
+        if (value) kept.add(value.toLowerCase());
+      }
+    }
+  }
   return requested
-    .filter((signer) => !listed(signer.id) && !listed(signer.email))
+    .filter(
+      ({ id, email }) =>
+        !kept.has(id.toLowerCase()) && !(email && kept.has(email.toLowerCase()))
+    )
     .map((signer) => signer.email ?? signer.id);
 }
 
@@ -34,7 +53,7 @@ export const requestSignatures = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Send an uploaded Assinafy document for electronic signature to signers given by email or WhatsApp number, reusing existing workspace signers and creating missing ones. Assinafy notifies signers right away (or by signing order), and WhatsApp, biometric or digital-certificate verification consumes credits. Each call creates a new signature request, so do not retry blindly.',
+      'Send an uploaded Assinafy document for electronic signature to signers given by email or WhatsApp number, reusing existing workspace signers and creating missing ones. Assinafy invites signers after any required approvals, in signing order, and WhatsApp, biometric or digital-certificate verification consumes credits. A document accepts one request. Check Get Document before retrying.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.signatureRequest,
@@ -128,6 +147,41 @@ export const requestSignatures = createAction({
       advanced: true,
     }),
     max_total_credits: assinafyProps.maxTotalCredits,
+    approvers: Property.Array({
+      displayName: 'Approvers',
+      description:
+        'On paid plans, all approvers must approve before signing starts. A rejection stops the document.',
+      required: false,
+      advanced: true,
+      properties: {
+        id: Property.ShortText({
+          displayName: 'Approver ID',
+          description:
+            'Map an existing contact ID from Find Signers. Choose a different person from the signers.',
+          required: true,
+        }),
+        verification_method: Property.StaticDropdown({
+          displayName: 'Verification',
+          description:
+            'How the approver verifies their identity. Defaults to email.',
+          required: false,
+          defaultValue: 'Email',
+          options: {
+            options: [
+              { label: 'Email', value: 'Email' },
+              { label: 'WhatsApp', value: 'Whatsapp' },
+            ],
+          },
+        }),
+      },
+    }),
+    allow_handoff: Property.Checkbox({
+      displayName: 'Allow Signer Handoff',
+      description:
+        'On paid plans, verified email or WhatsApp signers can transfer signing once. The original invitation charges apply.',
+      required: false,
+      advanced: true,
+    }),
     require_scroll_to_end: Property.Checkbox({
       displayName: 'Require Scrolling to the End',
       description:
@@ -168,6 +222,22 @@ export const requestSignatures = createAction({
   },
   async run({ auth, propsValue }) {
     assinafyValues.validateCreditLimit(propsValue.max_total_credits);
+    const handoff = propsValue.allow_handoff;
+    if (handoff != null && typeof handoff !== 'boolean') {
+      throw new Error('Allow Signer Handoff must be true or false.');
+    }
+    const approvers = approverList.safeParse(propsValue.approvers ?? []);
+    if (!approvers.success) {
+      throw new Error(
+        'Each approver needs a contact ID and Email or Whatsapp verification.'
+      );
+    }
+    const approverIds = new Set(
+      approvers.data.map(({ id }) => id.toLowerCase())
+    );
+    if (approverIds.size !== approvers.data.length) {
+      throw new Error('List each approver only once.');
+    }
     const scroll = propsValue.require_scroll_to_end;
     if (scroll != null && typeof scroll !== 'boolean') {
       throw new Error('Require Scrolling to the End must be true or false.');
@@ -217,6 +287,7 @@ export const requestSignatures = createAction({
     }
     const resolved = await assinafySigners.resolveAll({
       client,
+      approverIds,
       requests: [...signerRequests, ...copyRequests],
     });
     const signers = resolved.slice(0, signerRequests.length);
@@ -227,6 +298,8 @@ export const requestSignatures = createAction({
       path: `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}/assignments`,
       body: assinafyValues.compact({
         method: 'virtual',
+        allow_handoff: handoff,
+        approvers: approvers.data,
         reminder,
         max_total_credits: propsValue.max_total_credits,
         require_scroll_to_end: scroll,
@@ -254,7 +327,7 @@ export const requestSignatures = createAction({
           assignment.id
         } was sent, but Assinafy did not keep these copy recipients: ${missing.join(
           ', '
-        )}. Copy recipients may not be available on your Assinafy plan. Do not run this step again for the same document, or the signers are invited twice.`
+        )}. Copy recipients may not be available on your Assinafy plan. Check the request in Assinafy before taking further action.`
       );
     }
     return assinafyFormat.assignment({

@@ -441,6 +441,21 @@ describe('errors', () => {
     );
   });
 
+  test.each([
+    [403, 'PlanRestricted'],
+    [429, 'FreePlanEmailLimit'],
+  ] as const)('keeps specific plan errors clear (%s)', async (status, code) => {
+    replyError({ status, body: { code, message: 'Plan limit reached.' } });
+    await expect(
+      client.request({ method: HttpMethod.POST, path: '/x' })
+    ).rejects.toMatchObject({
+      status,
+      code,
+      message: `Assinafy API error (HTTP ${status}): ${code}: Plan limit reached.`,
+    });
+    expect(sentRequests()).toHaveLength(1);
+  });
+
   test('reads OAuth-style errors', async () => {
     replyError({
       status: 400,

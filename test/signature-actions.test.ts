@@ -63,6 +63,54 @@ test.each([apiKeyAuth, oauthAuth])(
   }
 );
 describe('Request Signatures', () => {
+  test.each([apiKeyAuth, oauthAuth])(
+    'sends distinct approvers before signing with $type',
+    async (auth) => {
+      replyData(readyDocument);
+      if (auth === oauthAuth) replyData([{ id: 'acc_1' }]);
+      replyData([apiSigner]);
+      replyData(apiAssignment);
+      await requestSignatures.run(
+        context({
+          extra: { auth },
+          props: {
+            document: 'doc_1',
+            signers: [{ email: apiSigner.email }],
+            allow_handoff: true,
+            approvers: [
+              { id: ' a1 ' },
+              { id: 'a2', verification_method: 'Whatsapp' },
+            ],
+          },
+        })
+      );
+      expect(sentRequests().at(-1)?.body).toMatchObject({
+        allow_handoff: true,
+        approvers: [
+          { id: 'a1', verification_method: 'Email' },
+          { id: 'a2', verification_method: 'Whatsapp' },
+        ],
+      });
+    }
+  );
+
+  test('checks approvers against saved signers before updating missing phone numbers', async () => {
+    replyData(readyDocument);
+    replyData([apiSigner]);
+    await expect(
+      requestSignatures.run(
+        context({
+          props: {
+            document: 'doc_1',
+            signers: [{ email: apiSigner.email, whatsapp: '+5548999990000' }],
+            approvers: [{ id: apiSigner.id }],
+          },
+        })
+      )
+    ).rejects.toThrow(/approver/i);
+    expect(sentRequests().map((r) => r.method)).toEqual(['GET', 'GET']);
+  });
+
   test.each([true, false])(
     'resolves a dual-capacity signer once and sends scroll=%s',
     async (scroll) => {
@@ -126,6 +174,10 @@ describe('Request Signatures', () => {
   );
 
   test.each([
+    { allow_handoff: 'false' },
+    { approvers: [{ id: ' ' }] },
+    { approvers: [{ id: 'id1' }, { id: ' ID1 ' }] },
+    { approvers: [{ id: 'id1', verification_method: 'DigitalCertificate' }] },
     { reminder: 'monthly' },
     { reminder: false },
     { require_scroll_to_end: 'true' },
@@ -158,7 +210,9 @@ describe('Request Signatures', () => {
             },
           })
         )
-      ).rejects.toThrow(/reminders|Credits|capacity|Scrolling|verification/);
+      ).rejects.toThrow(
+        /reminders|Credits|capacity|Scrolling|verification|approver|handoff/i
+      );
       expect(sentRequests()).toEqual([]);
     }
   );
@@ -547,7 +601,7 @@ describe('Request Signatures', () => {
     replyData([legal]);
     replyData({ ...apiAssignment, copy_receivers: [] });
     await expect(run()).rejects.toThrow(
-      'The signature request asg_1 was sent, but Assinafy did not keep these copy recipients: legal@example.com. Copy recipients may not be available on your Assinafy plan. Do not run this step again for the same document, or the signers are invited twice.'
+      'The signature request asg_1 was sent, but Assinafy did not keep these copy recipients: legal@example.com. Copy recipients may not be available on your Assinafy plan. Check the request in Assinafy before taking further action.'
     );
     replyData(readyDocument);
     replyData([apiSigner]);
@@ -565,6 +619,32 @@ describe('Request Signatures', () => {
       copy_receivers: [{ signer: { id: 'sig_3', full_name: 'Legal' } }],
     });
     await expect(run()).resolves.toMatchObject({ assignment_id: 'asg_1' });
+    replyData(readyDocument);
+    replyData([apiSigner]);
+    replyData([legal]);
+    replyData({ ...apiAssignment, copy_receivers: ['sig_3'] });
+    await expect(run()).resolves.toMatchObject({ assignment_id: 'asg_1' });
+  });
+
+  test('does not count a copy recipient name as an ID or email match', async () => {
+    replyData(readyDocument);
+    replyData([apiSigner]);
+    replyData([{ ...apiSigner, id: 'sig_3', email: 'legal@example.com' }]);
+    replyData({
+      ...apiAssignment,
+      copy_receivers: [{ id: 'sig_4', full_name: 'legal@example.com' }],
+    });
+    await expect(
+      requestSignatures.run(
+        context({
+          props: {
+            document: 'doc_1',
+            signers: [{ email: apiSigner.email }],
+            copy_receivers: [{ email: 'legal@example.com' }],
+          },
+        })
+      )
+    ).rejects.toThrow('did not keep');
   });
 
   test('checks copy recipients before creating any signer', async () => {

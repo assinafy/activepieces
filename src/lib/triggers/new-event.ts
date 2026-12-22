@@ -371,9 +371,13 @@ export const newEvent = createTrigger({
   sampleData: SAMPLE_EVENT,
   async onEnable(context) {
     if (
-      !context.propsValue.events?.length ||
+      !Array.isArray(context.propsValue.events) ||
+      !context.propsValue.events.length ||
       context.propsValue.events.some(
-        (event) => !Object.hasOwn(assinafyConstants.webhookEventLabels, event)
+        (event) =>
+          !assinafyConstants.webhookEventOptions.some(
+            ({ value }) => value === event
+          )
       )
     ) {
       throw new Error('Select at least one valid webhook event.');

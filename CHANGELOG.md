@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- Add approvers to Request Signatures and optional signer handoff to signature requests and envelopes.
+- Add approval, rejection, handoff and signer replacement events to New Event.
+- Add Cancel Document to stop signing while keeping the files and history. Delete Document can now protect assigned documents.
+- Follow the activity page count when checking for signed documents and match copy recipients by ID or email.
+
 ## 0.3.4
 
 - Support signer capacities on templates and envelopes, two capacities for a single signature request signer, and optional scrolling before signing.

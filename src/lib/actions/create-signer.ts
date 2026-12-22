@@ -3,7 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiSigner, assinafyFormat } from '../common/format';
-import { assinafyValues } from '../common/values';
+import { assinafySigners } from '../common/signers';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const createSigner = createAction({
@@ -50,25 +50,12 @@ export const createSigner = createAction({
     if (!propsValue.full_name?.trim()) {
       throw new Error('Full Name is required to create a signer.');
     }
-    assinafyValues.validateContact({
-      email: propsValue.email?.trim(),
-      whatsapp: propsValue.whatsapp?.trim(),
-      label: 'Signer',
-    });
-    const governmentId = propsValue.government_id?.trim();
-    if (governmentId && !assinafyValues.isGovernmentId(governmentId)) {
-      throw new Error('A CPF has 11 digits and a CNPJ has 14 characters.');
-    }
+    const body = assinafySigners.contactFields(propsValue);
     const client = assinafyApi.forAuth(auth);
     const signer = await client.request<ApiSigner>({
       method: HttpMethod.POST,
       path: await client.accountPath('/signers'),
-      body: assinafyValues.compact({
-        full_name: propsValue.full_name.trim(),
-        email: propsValue.email?.trim(),
-        whatsapp_phone_number: propsValue.whatsapp?.trim(),
-        government_id: governmentId,
-      }),
+      body,
     });
     return assinafyFormat.signer(signer);
   },

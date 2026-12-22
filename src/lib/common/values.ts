@@ -115,7 +115,10 @@ function toIsoDate({
   label: string;
 }): string | undefined {
   if (value == null || value === '') return undefined;
-  const date = String(value).trim();
+  const date =
+    typeof value === 'number' || typeof value === 'string'
+      ? String(value).trim()
+      : '';
   const unix = /^-?\d+(?:\.\d+)?$/.test(date);
   if (unix && Number(date) === 0) return undefined;
   const normalized = /^\d{4}-\d{2}-\d{2}$/.test(date)

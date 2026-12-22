@@ -49,7 +49,8 @@ export const findEnvelopes = createAction({
   },
   async run({ auth, propsValue }) {
     const limit = assinafyValues.resultLimit(propsValue.limit);
-    if (propsValue.status && !['open', 'closed'].includes(propsValue.status))
+    const { status } = propsValue;
+    if (status != null && status !== '' && !['open', 'closed'].includes(status))
       throw new Error('Select a valid envelope status.');
     const client = assinafyApi.forAuth(auth);
     return client.listAll<ApiEnvelope>({
@@ -58,7 +59,7 @@ export const findEnvelopes = createAction({
         path: await client.accountPath('/envelopes'),
         queryParams: {
           search: propsValue.search?.trim(),
-          status: propsValue.status,
+          status,
         },
       },
       maxItems: limit,

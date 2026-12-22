@@ -35,6 +35,13 @@ const downloadableFiles: Record<string, { label: string; extension: string }> =
     },
   };
 
+function downloadableFile(type: string) {
+  if (typeof type !== 'string' || !Object.hasOwn(downloadableFiles, type)) {
+    throw new Error(`Unknown file type "${type}".`);
+  }
+  return downloadableFiles[type];
+}
+
 const signerVerificationMethods: Record<
   string,
   {
@@ -121,6 +128,10 @@ const webhookEventLabels: Record<string, string> = {
   document_contract_terminated: 'Contract terminated',
   document_contract_amended: 'Contract amendment applied',
   document_contract_amendment_updated: 'Contract amendment link updated',
+  document_approved: 'Approver approved the document',
+  approval_rejected: 'Approver rejected the document',
+  signer_handoff: 'Signer handed off signing to another person',
+  signer_replaced: 'Sender replaced a pending signer',
   signer_signed_document: 'Signer signed the document',
   signer_rejected_document: 'Signer declined the document',
   user_rejected_document: 'Document cancelled by a workspace user',
@@ -155,6 +166,7 @@ export const assinafyConstants = {
   documentStatusLabels,
   documentStatusOptions: toOptions(documentStatusLabels),
   downloadableFiles,
+  downloadableFile,
   downloadableFileOptions: Object.entries(downloadableFiles).map(
     ([value, { label }]) => ({ label, value })
   ),

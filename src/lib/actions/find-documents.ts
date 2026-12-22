@@ -71,15 +71,20 @@ export const findDocuments = createAction({
   },
   async run({ auth, propsValue }) {
     const limit = assinafyValues.resultLimit(propsValue.limit);
+    const { status, method } = propsValue;
     if (
-      propsValue.status &&
-      !Object.hasOwn(assinafyConstants.documentStatusLabels, propsValue.status)
+      status != null &&
+      status !== '' &&
+      !assinafyConstants.documentStatusOptions.some(
+        ({ value }) => value === status
+      )
     ) {
       throw new Error('Select a valid document status.');
     }
     if (
-      propsValue.method &&
-      !['virtual', 'collect'].includes(propsValue.method)
+      method != null &&
+      method !== '' &&
+      !['virtual', 'collect'].includes(method)
     )
       throw new Error('Select a valid signature method.');
     const client = assinafyApi.forAuth(auth);
@@ -89,8 +94,8 @@ export const findDocuments = createAction({
         path: await client.accountPath('/documents'),
         queryParams: {
           search: propsValue.search?.trim(),
-          status: propsValue.status,
-          method: propsValue.method,
+          status,
+          method,
           tags: propsValue.tags?.trim(),
           envelope_id: propsValue.envelope_id?.trim(),
           sort: '-updated_at',

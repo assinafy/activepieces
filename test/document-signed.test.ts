@@ -9,6 +9,7 @@ import {
   context,
   memoryStore,
   replyData,
+  replyPage,
   replyError,
   sendRequest,
   sentRequests,
@@ -555,6 +556,19 @@ describe('Document Signed: backlog', () => {
       }
     );
   }
+
+  test('follows the activity page count when the server returns a short page', async () => {
+    replyData([{ ...signedDocument, updated_at: iso(T0 + 4 * MINUTE) }]);
+    replyPage({ data: activityPage(1).slice(0, 2), pageCount: 2 });
+    replyPage({
+      data: [{ event: 'document_ready', created_at: iso(T0 + MINUTE) }],
+      pageCount: 2,
+    });
+    await expect(
+      poll({ store: enabledAt(T0), now: T0 + 5 * MINUTE })
+    ).resolves.toEqual([signedDocument.id]);
+    expect(sentRequests()[2].queryParams?.['page']).toBe('2');
+  });
 
   test('finds completion after more than one page of later contract activities', async () => {
     pagedActivities((page) =>

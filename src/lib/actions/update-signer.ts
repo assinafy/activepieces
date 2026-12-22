@@ -4,6 +4,7 @@ import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiSigner, assinafyFormat } from '../common/format';
 import { assinafyProps } from '../common/props';
+import { assinafySigners } from '../common/signers';
 import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
@@ -52,23 +53,9 @@ export const updateSigner = createAction({
     }),
   },
   async run({ auth, propsValue }) {
-    assinafyValues.validateContact({
-      email: propsValue.email?.trim(),
-      whatsapp: propsValue.whatsapp?.trim(),
-      label: 'Signer',
-    });
-    const changes = assinafyValues.compact({
-      full_name: propsValue.full_name?.trim(),
-      email: propsValue.email?.trim(),
-      whatsapp_phone_number: propsValue.whatsapp?.trim(),
-      government_id: propsValue.government_id?.trim(),
-    });
+    const changes = assinafySigners.contactFields(propsValue);
     if (Object.keys(changes).length === 0) {
       throw new Error('Fill in at least one field to update.');
-    }
-    const governmentId = propsValue.government_id?.trim();
-    if (governmentId && !assinafyValues.isGovernmentId(governmentId)) {
-      throw new Error('A CPF has 11 digits and a CNPJ has 14 characters.');
     }
     const client = assinafyApi.forAuth(auth);
     const signer = await client.request<ApiSigner>({

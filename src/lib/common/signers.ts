@@ -5,6 +5,27 @@ import { assinafyConstants } from './constants';
 import { ApiSigner } from './format';
 import { assinafyValues } from './values';
 
+function contactFields(props: {
+  full_name?: string;
+  email?: string;
+  whatsapp?: string;
+  government_id?: string;
+}) {
+  const email = props.email?.trim();
+  const whatsapp = props.whatsapp?.trim();
+  const governmentId = props.government_id?.trim();
+  assinafyValues.validateContact({ email, whatsapp, label: 'Signer' });
+  if (governmentId && !assinafyValues.isGovernmentId(governmentId)) {
+    throw new Error('A CPF has 11 digits and a CNPJ has 14 characters.');
+  }
+  return assinafyValues.compact({
+    full_name: props.full_name?.trim(),
+    email,
+    whatsapp_phone_number: whatsapp,
+    government_id: governmentId,
+  });
+}
+
 function requestFromRow({
   row,
   label,
@@ -343,14 +364,19 @@ async function applyPlan({
 async function resolveAll({
   client,
   requests,
+  approverIds,
 }: {
   client: AssinafyClient;
   requests: SignerRequest[];
+  approverIds?: ReadonlySet<string>;
 }): Promise<{ request: SignerRequest; signer: ApiSigner }[]> {
   const signersPath = await client.accountPath('/signers');
   const plans: SignerPlan[] = [];
   for (const request of requests) {
     const plan = await planSigner({ client, signersPath, request });
+    if (plan.existing && approverIds?.has(plan.existing.id.toLowerCase())) {
+      throw new Error(`${request.label} is already listed as an approver.`);
+    }
     const earlier =
       plan.existing &&
       plans.find((other) => other.existing?.id === plan.existing?.id);
@@ -388,6 +414,7 @@ const MAX_SEARCH_RESULTS = 250;
 
 export const assinafySigners = {
   assignmentFields,
+  contactFields,
   requestFromRow,
   resolveAll,
   validateAssignmentMethod,

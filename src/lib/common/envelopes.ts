@@ -49,6 +49,7 @@ const schema = z.strictObject({
     .refine((value) => !value.includes('<'), 'Use a name without <.'),
   message: z.string().nullable().optional(),
   max_total_credits: z.number().min(0).optional(),
+  allow_handoff: z.boolean().optional(),
   reminder: z.enum(['daily', 'weekly']).nullable().optional(),
   signers: z
     .array(

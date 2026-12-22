@@ -348,6 +348,32 @@ describe('New Event (Instant): sample data', () => {
     }
   );
 
+  test.each([
+    'document_approved',
+    'approval_rejected',
+    'signer_handoff',
+    'signer_replaced',
+  ])('offers %s and maps the document and event details', async (event) => {
+    expect(assinafyConstants.webhookEventLabels).toHaveProperty(event);
+    replyData([
+      {
+        payload: {
+          event,
+          object: { type: 'Document', id: 'doc_1' },
+          payload: { reason: 'Example' },
+        },
+      },
+    ]);
+    const output = await newEvent.test?.(
+      webhookContext({ props: { events: [event] } })
+    );
+    expect(output?.[0]).toMatchObject({
+      event,
+      document_id: 'doc_1',
+      detail_reason: 'Example',
+    });
+  });
+
   test('models deadline and delivery event actors and details from the API contract', () => {
     for (const event of [
       'signature_request_delivered',
