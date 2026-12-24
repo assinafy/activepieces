@@ -82,18 +82,20 @@ const emailNotification = {
   signer_whatsapp_phone_number: null,
   notification_method: 'email',
 };
+const replacement = {
+  ...signerName,
+  replacement_name: 'João Souza',
+  sender_name: user.name,
+  sign_as: null,
+  reason: 'New legal representative.',
+};
 const eventPayloads: Record<string, Record<string, unknown>> = {
   assignment_created: {
     ...userName,
     user_email: user.email,
     user_telephone: '+5548999990000',
   },
-  signature_requested: {
-    ...signerName,
-    signer_email: signer.email,
-    signer_whatsapp_phone_number: null,
-    notification_method: 'Email',
-  },
+  signature_requested: emailNotification,
   signature_reminder_sent: emailNotification,
   signature_request_delivered: emailNotification,
   signature_request_opened: emailNotification,
@@ -116,6 +118,13 @@ const eventPayloads: Record<string, Record<string, unknown>> = {
     verification_method: 'Email',
   },
   signer_viewed_document: signerName,
+  document_approved: signerName,
+  approval_rejected: {
+    ...signerName,
+    reason: 'Correct the value in clause 3.',
+  },
+  signer_handoff: replacement,
+  signer_replaced: replacement,
   signer_signed_document: signerName,
   signer_rejected_document: signerName,
   signer_identity_verified: {
@@ -150,20 +159,33 @@ const eventPayloads: Record<string, Record<string, unknown>> = {
   document_contract_updated: {
     ...userName,
     ...endDate,
+    changes: {
+      end_date: { from: '2026-10-31', to: endDate.end_date },
+      term: { from: 1, to: 2 },
+    },
     changed: ['value', 'end_date', 'term'],
   },
   document_contract_renewal_notice: endDate,
   document_contract_expiring: { ...endDate, days_before: 30 },
-  document_contract_expired: { ...endDate, changed: ['status'] },
+  document_contract_expired: {
+    ...endDate,
+    changes: { status: { from: 'active', to: 'expired' } },
+    changed: ['status'],
+  },
   document_contract_renewed: {
     ...userName,
     ...endDate,
+    changes: {
+      end_date: { from: '2026-10-31', to: endDate.end_date },
+      term: { from: 1, to: 2 },
+    },
     changed: ['end_date', 'term'],
   },
   document_contract_terminated: {
     ...userName,
     ...endDate,
     reason: 'Service completed.',
+    changes: { status: { from: 'active', to: 'terminated' } },
     changed: ['status'],
   },
   document_contract_amended: {

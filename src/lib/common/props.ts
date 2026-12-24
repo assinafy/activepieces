@@ -202,6 +202,13 @@ export const assinafyProps = {
     min: 0,
     advanced: true,
   }),
+  requireSignatureImage: Property.Checkbox({
+    displayName: 'Require Signature Image',
+    description:
+      'Require each signer to have a signature image before signing. Digital certificate signers do not need one.',
+    required: false,
+    advanced: true,
+  }),
   envelope: Property.ShortText({
     displayName: 'Envelope ID',
     description: 'Map the ID returned by Create Envelope or Find Envelopes.',

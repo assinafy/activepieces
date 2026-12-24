@@ -29,6 +29,7 @@ import {
 const input = {
   name: 'Agreement',
   allow_handoff: true,
+  require_signature_image: true,
   signers: [
     {
       id: 's1',
@@ -155,6 +156,13 @@ describe.each([
     });
   });
   test('mints an embed URL without exposing a signer access code', async () => {
+    if (auth === oauthAuth) {
+      await expect(
+        createEmbedSession.run(ctx({ document: 'd1', signer: 's1' }))
+      ).rejects.toThrow('requires an API key connection');
+      expect(sentRequests()).toHaveLength(0);
+      return;
+    }
     replyData(apiDocument);
     replyData({
       url: 'https://example.com/embed/token',
@@ -348,6 +356,7 @@ describe('envelope preflight', () => {
     { ...input, max_total_credits: -1 },
     { ...input, reminder: 'monthly' },
     { ...input, allow_handoff: 'false' },
+    { ...input, require_signature_image: 'true' },
     { ...input, signers: [{ id: 's1', sign_as: 'witness' }] },
     { ...input, extra: true },
     { ...input, signers: [{ id: 's1', step: 1 }] },
@@ -525,6 +534,20 @@ describe('envelope preflight', () => {
             signer_ids: ['s1'],
             entries: [{ page_id: 'p1', fields }],
           },
+        ],
+      })
+    ).toThrow('at most 2,000 fields');
+    expect(() =>
+      assinafyEnvelopes.parse({
+        ...input,
+        documents: [
+          {
+            id: 'd1',
+            method: 'collect',
+            signer_ids: ['s1'],
+            entries: [{ page_id: 'p1', fields: fields.slice(0, 2000) }],
+          },
+          { id: 'd2', signer_ids: ['s1'] },
         ],
       })
     ).toThrow('at most 2,000 fields');

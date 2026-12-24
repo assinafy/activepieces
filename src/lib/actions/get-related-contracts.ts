@@ -30,9 +30,10 @@ export const getRelatedContracts = createAction({
   async run({ auth, propsValue }) {
     const documentId = assinafyValues.encodeId(propsValue.document, 'Document');
     const expand = propsValue.expand_document;
-    if (expand != null && typeof expand !== 'boolean') {
-      throw new Error('Include Document must be true or false.');
-    }
+    assinafyValues.validateBoolean({
+      value: expand,
+      label: 'Include Document',
+    });
     const client = assinafyApi.forAuth(auth);
     return client.request<ApiContract>({
       method: HttpMethod.GET,

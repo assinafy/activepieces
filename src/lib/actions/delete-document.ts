@@ -22,7 +22,7 @@ export const deleteDocument = createAction({
   outputSchema: assinafyOutputSchemas.deletion,
   props: {
     document: assinafyProps.document(
-      'The document to delete. Signed documents cannot be deleted.'
+      'The document to delete. Certified documents cannot be deleted. Documents awaiting identity review are signed but can still be deleted.'
     ),
     unassigned_only: Property.Checkbox({
       displayName: 'Delete Only If Unassigned',
@@ -33,9 +33,10 @@ export const deleteDocument = createAction({
   },
   async run({ auth, propsValue }) {
     const guard = propsValue.unassigned_only;
-    if (guard != null && typeof guard !== 'boolean') {
-      throw new Error('Delete Only If Unassigned must be true or false.');
-    }
+    assinafyValues.validateBoolean({
+      value: guard,
+      label: 'Delete Only If Unassigned',
+    });
     await assinafyApi.forAuth(auth).request<unknown>({
       method: HttpMethod.DELETE,
       queryParams: guard ? { unassigned_only: 'true' } : undefined,

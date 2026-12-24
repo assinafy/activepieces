@@ -1,4 +1,7 @@
-import { createAction } from '@activepieces/pieces-framework';
+import {
+  AppConnectionType,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
@@ -13,11 +16,11 @@ export const createEmbedSession = createAction({
   classification: 'WRITE',
   displayName: 'Create Embed Session',
   description:
-    'Creates a single-use signing URL for an embedded signer, valid for five minutes.',
+    'Creates a single-use signing URL for an embedded signer, valid for five minutes. Requires an API key connection.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Mint an embed session for a signer requested with embedded=true and Email or WhatsApp verification. Requires the Embed plan feature and an allowed origin configured in Assinafy using an API key. Load the returned URL in an iframe within five minutes; mint a fresh one each time the signer opens the page.',
+      'Mint an embed session for a signer requested with embedded=true and Email or WhatsApp verification. Requires an API key connection, the Embed plan feature and an allowed origin configured in Assinafy using an API key. Load the returned URL in an iframe within five minutes; mint a fresh one each time the signer opens the page.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.embedSession,
@@ -30,6 +33,11 @@ export const createEmbedSession = createAction({
     ),
   },
   async run({ auth, propsValue }) {
+    if (auth.type === AppConnectionType.OAUTH2) {
+      throw new Error(
+        'Create Embed Session requires an API key connection. Select or add one in this step.'
+      );
+    }
     const client = assinafyApi.forAuth(auth);
     const signerId = assinafyValues.encodeId(propsValue.signer, 'Signer');
     const current = await assinafyDocuments.assignmentFor(

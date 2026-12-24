@@ -392,6 +392,7 @@ describe('Create Document from Template', () => {
           },
           sign_as: { role_client: 'Witness' },
           idempotency_key: 'Key-123',
+          require_signature_image: true,
           team_id: ' team_1 ',
           max_total_credits: 1.25,
           document_name: ' NDA - Acme.pdf ',
@@ -424,6 +425,7 @@ describe('Create Document from Template', () => {
         ],
         team_id: 'team_1',
         max_total_credits: 1.25,
+        require_signature_image: true,
         name: 'NDA - Acme.pdf',
         message: 'Please sign',
         expires_at: '2026-12-31T18:00:00.000Z',
@@ -438,6 +440,7 @@ describe('Create Document from Template', () => {
     [{ sign_as: { old_role: 'Witness' } }, 'capacity'],
     [{ tags: ['x'.repeat(65)] }, 'tag names'],
     [{ idempotency_key: 'a\nb' }, 'idempotency key'],
+    [{ require_signature_image: 'true' }, 'Signature Image'],
     [
       {
         signers: {

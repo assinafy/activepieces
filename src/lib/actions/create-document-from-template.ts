@@ -224,6 +224,7 @@ export const createDocumentFromTemplate = createAction({
     idempotency_key: assinafyProps.idempotencyKey,
     max_total_credits: assinafyProps.maxTotalCredits,
     team_id: assinafyProps.team,
+    require_signature_image: assinafyProps.requireSignatureImage,
     document_name: Property.ShortText({
       displayName: 'Document Name',
       description:
@@ -241,7 +242,7 @@ export const createDocumentFromTemplate = createAction({
     expires_at: Property.DateTime({
       displayName: 'Deadline',
       description:
-        'When the request expires, at least one hour from now, e.g. 2026-12-31T18:00:00-03:00. Leave empty for no deadline.',
+        'When the request expires, at least one hour from now, e.g. 2027-12-31T18:00:00-03:00. Leave empty for no deadline.',
       required: false,
       advanced: true,
     }),
@@ -255,6 +256,11 @@ export const createDocumentFromTemplate = createAction({
   },
   async run({ auth, propsValue }) {
     assinafyValues.validateCreditLimit(propsValue.max_total_credits);
+    const signatureImage = propsValue.require_signature_image;
+    assinafyValues.validateBoolean({
+      value: signatureImage,
+      label: 'Require Signature Image',
+    });
     const idempotencyKey = assinafyValues.idempotencyKey(
       propsValue.idempotency_key
     );
@@ -402,6 +408,7 @@ export const createDocumentFromTemplate = createAction({
         name: propsValue.document_name?.trim(),
         team_id: teamId,
         max_total_credits: propsValue.max_total_credits,
+        require_signature_image: signatureImage,
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
         tags,

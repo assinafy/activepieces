@@ -326,12 +326,28 @@ const eventFields: OutputSchema['fields'] = [
     label: 'Object Name',
   },
   {
+    key: 'detail_certificate_holder',
+    label: 'Certificate Holder',
+  },
+  {
+    key: 'detail_certificate_type',
+    label: 'Certificate Type',
+  },
+  {
     key: 'detail_changed',
     label: 'Changed',
   },
   {
     key: 'detail_changes',
     label: 'Changes',
+  },
+  {
+    key: 'detail_cnpj',
+    label: 'CNPJ',
+  },
+  {
+    key: 'detail_cpf',
+    label: 'CPF',
   },
   {
     key: 'detail_days_before',
@@ -353,6 +369,10 @@ const eventFields: OutputSchema['fields'] = [
   {
     key: 'detail_evidence',
     label: 'Evidence',
+  },
+  {
+    key: 'detail_issuer',
+    label: 'Certificate Issuer',
   },
   {
     key: 'detail_note',
@@ -384,12 +404,33 @@ const eventFields: OutputSchema['fields'] = [
     label: 'Relation Type',
   },
   {
+    key: 'detail_replacement_name',
+    label: 'Replacement Name',
+  },
+  {
     key: 'detail_reviewer_id',
     label: 'Reviewer Id',
   },
   {
     key: 'detail_reviewer_name',
     label: 'Reviewer Name',
+  },
+  {
+    key: 'detail_sender_name',
+    label: 'Sender Name',
+  },
+  {
+    key: 'detail_serial_number',
+    label: 'Certificate Serial Number',
+  },
+  {
+    key: 'detail_sign_as',
+    label: 'Sign As',
+  },
+  {
+    key: 'detail_signed_at',
+    label: 'Signed At (Unix Time)',
+    format: 'number',
   },
   {
     key: 'detail_signer_email',

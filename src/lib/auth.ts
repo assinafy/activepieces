@@ -39,7 +39,7 @@ Tip: create the key for a dedicated Assinafy user so you can control what the au
 
 const OAUTH_DESCRIPTION = `Sign in to Assinafy and approve access to one workspace.
 
-Before connecting, an owner of the Assinafy workspace must register an OAuth application under **Settings → OAuth applications**:
+Before connecting, an owner of the Assinafy workspace must register an OAuth application under **Integrações → Apps OAuth**. The workspace plan must include OAuth applications.
 
 - **Redirect URI**: the redirect URL shown by Activepieces in this dialog.
 - **Type**: Confidential.

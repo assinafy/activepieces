@@ -92,12 +92,10 @@ function validateContacts(requests: SignerRequest[]): void {
       );
     }
     const method = methodFor(request);
-    if (
-      request.embedded !== undefined &&
-      typeof request.embedded !== 'boolean'
-    ) {
-      throw new Error(`${label}: Embedded Signing must be true or false.`);
-    }
+    assinafyValues.validateBoolean({
+      value: request.embedded,
+      label: `${label}: Embedded Signing`,
+    });
     if (
       request.embedded &&
       !['Email', 'Whatsapp'].includes(method.verification_method)

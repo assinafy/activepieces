@@ -1,6 +1,6 @@
 {
   "name": "@assinafy/piece-assinafy",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "private": true,
   "description": "Activepieces piece for Assinafy electronic signatures.",
   "license": "MIT",

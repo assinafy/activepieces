@@ -283,12 +283,16 @@ async function saveEndpoint({
       body,
     });
   } catch (error) {
-    if (!(error instanceof AssinafyApiError) || error.status !== 403) {
+    if (
+      !(error instanceof AssinafyApiError) ||
+      error.status !== 403 ||
+      error.code === 'InsufficientScope'
+    ) {
       throw error;
     }
     if (!oldest) {
       throw new Error(
-        'Every webhook endpoint of this Assinafy workspace is already in use (1 endpoint, or up to 3 on paid plans). Remove one in Assinafy, turn on "Replace Existing Webhook" to take over the oldest one, or use the Document Signed trigger.',
+        'Every webhook endpoint of this Assinafy workspace is already in use (1 endpoint, or up to 3 on paid plans). Remove one in Assinafy, turn on "Replace Existing Webhook" to take over the oldest one, or use the Document Signed trigger. If an endpoint is free, connect as a workspace owner.',
         { cause: error }
       );
     }
@@ -387,9 +391,10 @@ export const newEvent = createTrigger({
       label: 'Delivery Notice Email',
     });
     const replace = context.propsValue.replace_existing;
-    if (replace != null && typeof replace !== 'boolean') {
-      throw new Error('Replace Existing Webhook must be true or false.');
-    }
+    assinafyValues.validateBoolean({
+      value: replace,
+      label: 'Replace Existing Webhook',
+    });
     const client = assinafyApi.forTrigger(context.auth);
     await context.store.put(SIGNING_REQUIRED_KEY, true);
     const token =

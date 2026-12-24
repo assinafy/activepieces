@@ -112,6 +112,21 @@ describe('Upload Document', () => {
     expect(sentRequests()).toHaveLength(0);
   });
 
+  test('recognizes the format by file name when extension metadata is missing', async () => {
+    replyData(apiDocument);
+    await uploadDocument.run(
+      context({
+        props: {
+          file: new ApFile('agreement.docx', Buffer.from('test')),
+          name: undefined,
+        },
+      })
+    );
+    const file = uploadedFile(sentRequests()[0].body);
+    expect(file.name).toBe('agreement.docx');
+    expect(file.type).toBe('application/octet-stream');
+  });
+
   test('rejects unsupported file extensions before uploading', async () => {
     await expect(
       uploadDocument.run(

@@ -18,13 +18,13 @@ const approverList = z.array(
   })
 );
 
-function missingCopyReceivers({
+function checkCopyReceivers({
   assignment,
   requested,
 }: {
   assignment: ApiAssignment;
-  requested: ApiSigner[];
-}): string[] {
+  requested: { id?: string; email?: string | null }[];
+}): void {
   const kept = new Set<string>();
   for (const receiver of assignment.copy_receivers ?? []) {
     if (typeof receiver === 'string') kept.add(receiver.toLowerCase());
@@ -36,12 +36,22 @@ function missingCopyReceivers({
       }
     }
   }
-  return requested
+  const missing = requested
     .filter(
       ({ id, email }) =>
-        !kept.has(id.toLowerCase()) && !(email && kept.has(email.toLowerCase()))
+        !(id && kept.has(id.toLowerCase())) &&
+        !(email && kept.has(email.toLowerCase()))
     )
-    .map((signer) => signer.email ?? signer.id);
+    .map(({ id, email }) => email ?? id);
+  if (missing.length > 0) {
+    throw new Error(
+      `The signature request ${
+        assignment.id
+      } was sent, but Assinafy did not keep these copy recipients: ${missing.join(
+        ', '
+      )}. Copy recipients may not be available on your Assinafy plan. Check the request in Assinafy before taking further action.`
+    );
+  }
 }
 
 export const requestSignatures = createAction({
@@ -53,7 +63,7 @@ export const requestSignatures = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Send an uploaded Assinafy document for electronic signature to signers given by email or WhatsApp number, reusing existing workspace signers and creating missing ones. Assinafy invites signers after any required approvals, in signing order, and WhatsApp, biometric or digital-certificate verification consumes credits. A document accepts one request. Check Get Document before retrying.',
+      'Send an uploaded Assinafy document for electronic signature to signers given by email or WhatsApp number, reusing existing workspace signers and creating missing ones. Assinafy invites signers after any required approvals, in signing order, and WhatsApp, biometric or digital-certificate verification consumes credits. A document accepts one request. Reuse the original idempotency key when retrying a send; without a key, check Get Document before retrying.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.signatureRequest,
@@ -142,10 +152,11 @@ export const requestSignatures = createAction({
     expires_at: Property.DateTime({
       displayName: 'Deadline',
       description:
-        'When the request expires, at least one hour from now, e.g. 2026-12-31T18:00:00-03:00. Leave empty for no deadline.',
+        'When the request expires, at least one hour from now, e.g. 2027-12-31T18:00:00-03:00. Leave empty for no deadline.',
       required: false,
       advanced: true,
     }),
+    idempotency_key: assinafyProps.idempotencyKey,
     max_total_credits: assinafyProps.maxTotalCredits,
     approvers: Property.Array({
       displayName: 'Approvers',
@@ -189,6 +200,7 @@ export const requestSignatures = createAction({
       required: false,
       advanced: true,
     }),
+    require_signature_image: assinafyProps.requireSignatureImage,
     reminder: Property.StaticDropdown({
       displayName: 'Automatic Email Reminders',
       description:
@@ -223,9 +235,13 @@ export const requestSignatures = createAction({
   async run({ auth, propsValue }) {
     assinafyValues.validateCreditLimit(propsValue.max_total_credits);
     const handoff = propsValue.allow_handoff;
-    if (handoff != null && typeof handoff !== 'boolean') {
-      throw new Error('Allow Signer Handoff must be true or false.');
-    }
+    assinafyValues.validateBoolean({
+      value: handoff,
+      label: 'Allow Signer Handoff',
+    });
+    const idempotencyKey = assinafyValues.idempotencyKey(
+      propsValue.idempotency_key
+    );
     const approvers = approverList.safeParse(propsValue.approvers ?? []);
     if (!approvers.success) {
       throw new Error(
@@ -239,9 +255,15 @@ export const requestSignatures = createAction({
       throw new Error('List each approver only once.');
     }
     const scroll = propsValue.require_scroll_to_end;
-    if (scroll != null && typeof scroll !== 'boolean') {
-      throw new Error('Require Scrolling to the End must be true or false.');
-    }
+    assinafyValues.validateBoolean({
+      value: scroll,
+      label: 'Require Scrolling to the End',
+    });
+    const signatureImage = propsValue.require_signature_image;
+    assinafyValues.validateBoolean({
+      value: signatureImage,
+      label: 'Require Signature Image',
+    });
     const reminder = propsValue.reminder;
     if (
       reminder != null &&
@@ -270,21 +292,40 @@ export const requestSignatures = createAction({
     );
     assinafySigners.validateContacts([...signerRequests, ...copyRequests]);
     assinafySigners.validateSigningOrder(signerRequests);
-    const expiresAt = assinafyValues.toIsoDate({
-      value: propsValue.expires_at,
-      label: 'Deadline',
-    });
-
     const client = assinafyApi.forAuth(auth);
     const document = await assinafyDocuments.waitUntilProcessed({
       client,
       documentId: propsValue.document,
     });
+    const path = `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}/assignments`;
+    if (idempotencyKey && document.assignment) {
+      // The original key returns the stored request whatever the body says; any other key is refused.
+      const assignment = await client.request<ApiAssignment>({
+        method: HttpMethod.POST,
+        idempotencyKey,
+        path,
+        body: {
+          method: 'virtual',
+          signers: (document.assignment.signers ?? []).map(({ id }) => ({
+            id,
+          })),
+        },
+      });
+      checkCopyReceivers({ assignment, requested: copyRequests });
+      return assinafyFormat.assignment({
+        assignment,
+        documentId: document.id,
+      });
+    }
     if (document.assignment || document.status !== 'metadata_ready') {
       throw new Error(
         'Choose a processed document without a signature request. Use Get Document to check its current status.'
       );
     }
+    const expiresAt = assinafyValues.toIsoDate({
+      value: propsValue.expires_at,
+      label: 'Deadline',
+    });
     const resolved = await assinafySigners.resolveAll({
       client,
       approverIds,
@@ -295,7 +336,8 @@ export const requestSignatures = createAction({
 
     const assignment = await client.request<ApiAssignment>({
       method: HttpMethod.POST,
-      path: `/documents/${assinafyValues.encodeId(propsValue.document, 'Document')}/assignments`,
+      idempotencyKey,
+      path,
       body: assinafyValues.compact({
         method: 'virtual',
         allow_handoff: handoff,
@@ -303,6 +345,7 @@ export const requestSignatures = createAction({
         reminder,
         max_total_credits: propsValue.max_total_credits,
         require_scroll_to_end: scroll,
+        require_signature_image: signatureImage,
         signers: signers.flatMap(({ request, signer }) => {
           const entry = {
             id: signer.id,
@@ -317,19 +360,10 @@ export const requestSignatures = createAction({
         copy_receiver_ids: copyReceivers.map(({ signer }) => signer.id),
       }),
     });
-    const missing = missingCopyReceivers({
+    checkCopyReceivers({
       assignment,
       requested: copyReceivers.map(({ signer }) => signer),
     });
-    if (missing.length > 0) {
-      throw new Error(
-        `The signature request ${
-          assignment.id
-        } was sent, but Assinafy did not keep these copy recipients: ${missing.join(
-          ', '
-        )}. Copy recipients may not be available on your Assinafy plan. Check the request in Assinafy before taking further action.`
-      );
-    }
     return assinafyFormat.assignment({
       assignment,
       documentId: document.id,

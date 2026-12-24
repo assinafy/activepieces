@@ -911,6 +911,24 @@ describe('New Event (Instant): webhook endpoints', () => {
     });
   });
 
+  test('reports a missing OAuth permission instead of taking over an endpoint', async () => {
+    replyData([{ id: 'acc_1' }]);
+    replyData([other]);
+    replyError({
+      status: 403,
+      body: { code: 'InsufficientScope', message: 'Missing webhooks:write.' },
+    });
+    await expect(
+      newEvent.onEnable(
+        webhookContext({
+          props: { replace_existing: true },
+          extra: { auth: oauthAuth },
+        })
+      )
+    ).rejects.toMatchObject({ code: 'InsufficientScope' });
+    expect(sentRequests()).toHaveLength(3);
+  });
+
   test('drops deliveries if a signed endpoint loses its stored secret', async () => {
     await expect(
       newEvent.run(

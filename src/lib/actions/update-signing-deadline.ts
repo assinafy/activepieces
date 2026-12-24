@@ -28,7 +28,7 @@ export const updateSigningDeadline = createAction({
     expires_at: Property.DateTime({
       displayName: 'New Deadline',
       description:
-        'At least one hour from now, e.g. 2026-12-31T18:00:00-03:00. Leave empty to remove the deadline.',
+        'At least one hour from now, e.g. 2027-12-31T18:00:00-03:00. Leave empty to remove the deadline.',
       required: false,
     }),
   },

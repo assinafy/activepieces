@@ -444,6 +444,8 @@ describe('errors', () => {
   test.each([
     [403, 'PlanRestricted'],
     [429, 'FreePlanEmailLimit'],
+    [403, 'FreePlanSignerLimit'],
+    [404, 'NoContractTerms'],
   ] as const)('keeps specific plan errors clear (%s)', async (status, code) => {
     replyError({ status, body: { code, message: 'Plan limit reached.' } });
     await expect(
@@ -454,6 +456,16 @@ describe('errors', () => {
       message: `Assinafy API error (HTTP ${status}): ${code}: Plan limit reached.`,
     });
     expect(sentRequests()).toHaveLength(1);
+  });
+
+  test('keeps the permission hint for a missing OAuth scope', async () => {
+    replyError({
+      status: 403,
+      body: { code: 'InsufficientScope', message: 'Missing documents:write.' },
+    });
+    await expect(
+      client.request({ method: HttpMethod.POST, path: '/x' })
+    ).rejects.toThrow('check the approved permissions');
   });
 
   test('reads OAuth-style errors', async () => {

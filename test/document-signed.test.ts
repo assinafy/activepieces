@@ -727,7 +727,26 @@ describe('Document Signed: backlog', () => {
     expect(savedState(store)).toMatchObject({ drain: { page: 11 } });
     await expect(
       drainAll({ store, from: T0 + 605 * MINUTE })
-    ).resolves.toMatchObject({ checks: 2 });
+    ).resolves.toMatchObject({ checks: 3 });
+  });
+
+  test('emits documents that shift back a page when another leaves the list between checks', async () => {
+    const documents = signedAfterEnable({ count: 260 });
+    const everyId = documents.map(({ id }) => id).sort();
+    fakeAssinafy({ documents });
+    const store = enabledAt(T0);
+    const emitted: string[] = [];
+    let now = T0 + 30 * MINUTE;
+    while (emitted.length < 200) {
+      emitted.push(...(await poll({ store, now })));
+      now += 5 * MINUTE;
+    }
+    documents.splice(
+      documents.findIndex(({ id }) => id === emitted[0]),
+      1
+    );
+    emitted.push(...(await drainAll({ store, from: now })).emitted);
+    expect(emitted.sort()).toEqual(everyId);
   });
 
   test('ends at the last page, with or without the page count header', async () => {

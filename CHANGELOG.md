@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.6
+
+- Add Require Signature Image to Request Signatures, Create Document from Template and Create Envelope.
+- Accept an idempotency key in Request Signatures so a retry returns the original request without sending it again.
+- Show the server's explanation for coded API refusals, and report a missing OAuth permission when New Event registers its webhook.
+- Describe certificate, handoff and replacement details in the New Event data selector, with sample payloads for approvals, handoffs and contract changes.
+- Refuse Create Embed Session on an Assinafy Account connection before any request, and state where to register the OAuth application.
+- Match WhatsApp numbers written with a country code exactly.
+- Keep documents that shift between pages while Document Signed works through a backlog.
+- Count one field per signer on virtual envelope documents toward the 2,000-field limit.
+- Recognize DOC, DOCX and ODT uploads by file name when the file has no extension metadata.
+- Explain which signed documents Delete Document can still delete.
+
 ## 0.3.5
 
 - Add approvers to Request Signatures and optional signer handoff to signature requests and envelopes.

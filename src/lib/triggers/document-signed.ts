@@ -111,7 +111,9 @@ async function poll({
   );
   const ledger = new Map(state.ledger);
   const emitted: ApiDocument[] = [];
-  let { page, lastUpdatedAt } = drain;
+  let { lastUpdatedAt } = drain;
+  // Documents that left the list since the last run shift later ones back a page.
+  let page = Math.max(1, drain.page - 1);
   let handledIds = new Set(drain.handledIds);
   let finished = false;
   let checks = 0;

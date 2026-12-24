@@ -167,6 +167,18 @@ function validateCreditLimit(value: number | undefined): void {
   }
 }
 
+function validateBoolean({
+  value,
+  label,
+}: {
+  value: unknown;
+  label: string;
+}): void {
+  if (value != null && typeof value !== 'boolean') {
+    throw new Error(`${label} must be true or false.`);
+  }
+}
+
 function digits(value: string | null | undefined): string {
   return (value ?? '').replace(/\D/g, '');
 }
@@ -183,9 +195,12 @@ function sameWhatsapp({
   if (storedDigits === '' || givenDigits === '') {
     return false;
   }
+  // A number without a country code is Brazilian.
   return (
     storedDigits === givenDigits ||
-    (givenDigits.length >= 10 && storedDigits.endsWith(givenDigits))
+    (!given?.trim().startsWith('+') &&
+      givenDigits.length >= 10 &&
+      storedDigits === `55${givenDigits}`)
   );
 }
 
@@ -251,6 +266,7 @@ export const assinafyValues = {
   textList,
   toIsoDate,
   toIsoTimestamp,
+  validateBoolean,
   validateContact,
   validateCreditLimit,
   resultLimit,

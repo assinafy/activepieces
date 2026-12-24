@@ -26,7 +26,7 @@ export const createEnvelope = createAction({
     envelope: Property.Json({
       displayName: 'Envelope',
       description:
-        'Provide name, signers and documents. Each signer needs an id. Each document needs an id and signer_ids. Optional settings include message, reminder, allow_handoff and max_total_credits. See the README for complete payloads.',
+        'Provide name, signers and documents. Each signer needs an id. Each document needs an id and signer_ids. Optional settings include message, reminder, allow_handoff, require_signature_image and max_total_credits. See the README for complete payloads.',
       required: true,
     }),
   },

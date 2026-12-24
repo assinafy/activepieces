@@ -50,6 +50,7 @@ const schema = z.strictObject({
   message: z.string().nullable().optional(),
   max_total_credits: z.number().min(0).optional(),
   allow_handoff: z.boolean().optional(),
+  require_signature_image: z.boolean().nullable().optional(),
   reminder: z.enum(['daily', 'weekly']).nullable().optional(),
   signers: z
     .array(
@@ -99,10 +100,9 @@ function parse(input: unknown) {
   const fieldCount = body.documents.reduce(
     (total, doc) =>
       total +
-      (doc.entries ?? []).reduce(
-        (documentTotal, entry) => documentTotal + entry.fields.length,
-        0
-      ),
+      (doc.method === 'collect'
+        ? (doc.entries ?? []).flatMap((entry) => entry.fields).length
+        : doc.signer_ids.length),
     0
   );
   if (fieldCount > 2000) {

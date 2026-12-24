@@ -151,6 +151,12 @@ describe('values', () => {
     expect(
       sameWhatsapp({ stored: '+5548111110000', given: '+5548999990000' })
     ).toBe(false);
+    expect(
+      sameWhatsapp({ stored: '+5584991234567', given: '+84991234567' })
+    ).toBe(false);
+    expect(sameWhatsapp({ stored: '+14155550100', given: '4155550100' })).toBe(
+      false
+    );
     expect(sameWhatsapp({ stored: null, given: '+5548999990000' })).toBe(false);
     expect(sameWhatsapp({ stored: '+5548999990000', given: undefined })).toBe(
       false

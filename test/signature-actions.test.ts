@@ -94,6 +94,77 @@ describe('Request Signatures', () => {
     }
   );
 
+  test('retries a sent request by key without changing contacts or checking the old deadline', async () => {
+    replyData({
+      ...readyDocument,
+      status: 'pending_signature',
+      assignment: apiAssignment,
+    });
+    replyData(apiAssignment);
+    const result = await requestSignatures.run(
+      context({
+        props: {
+          document: 'doc_1',
+          signers: [{ email: 'new@example.com', full_name: 'New Person' }],
+          expires_at: '2020-01-01',
+          idempotency_key: ' order-1 ',
+        },
+      })
+    );
+    expect(sentRequests()).toHaveLength(2);
+    expect(sentRequests()[1]).toMatchObject({
+      method: 'POST',
+      url: `${PRODUCTION}/documents/doc_1/assignments`,
+      headers: { 'Idempotency-Key': 'order-1' },
+      body: {
+        method: 'virtual',
+        signers: apiAssignment.signers.map(({ id }) => ({ id })),
+      },
+    });
+    expect(result).toMatchObject({ assignment_id: apiAssignment.id });
+  });
+
+  test('reports missing copy recipients again when retrying by key', async () => {
+    replyData({
+      ...readyDocument,
+      status: 'pending_signature',
+      assignment: apiAssignment,
+    });
+    replyData({ ...apiAssignment, copy_receivers: [] });
+    await expect(
+      requestSignatures.run(
+        context({
+          props: {
+            document: 'doc_1',
+            signers: [{ email: apiSigner.email }],
+            copy_receivers: [{ email: 'legal@example.com' }],
+            idempotency_key: 'order-1',
+          },
+        })
+      )
+    ).rejects.toThrow('did not keep these copy recipients: legal@example.com');
+  });
+
+  test('sends the idempotency key and signature image option on a first request', async () => {
+    replyData(readyDocument);
+    replyData([apiSigner]);
+    replyData(apiAssignment);
+    await requestSignatures.run(
+      context({
+        props: {
+          document: 'doc_1',
+          signers: [{ email: apiSigner.email }],
+          idempotency_key: 'order-1',
+          require_signature_image: true,
+        },
+      })
+    );
+    expect(sentRequests().at(-1)).toMatchObject({
+      headers: { 'Idempotency-Key': 'order-1' },
+      body: { require_signature_image: true },
+    });
+  });
+
   test('checks approvers against saved signers before updating missing phone numbers', async () => {
     replyData(readyDocument);
     replyData([apiSigner]);
@@ -181,6 +252,8 @@ describe('Request Signatures', () => {
     { reminder: 'monthly' },
     { reminder: false },
     { require_scroll_to_end: 'true' },
+    { require_signature_image: 'true' },
+    { idempotency_key: 'a\nb' },
     { signers: [{ email: apiSigner.email, verification: ['whatsapp'] }] },
     { signers: [{ email: apiSigner.email, second_sign_as: 'Party' }] },
     {
@@ -211,7 +284,7 @@ describe('Request Signatures', () => {
           })
         )
       ).rejects.toThrow(
-        /reminders|Credits|capacity|Scrolling|verification|approver|handoff/i
+        /reminders|Credits|capacity|Scrolling|Signature Image|idempotency|verification|approver|handoff/i
       );
       expect(sentRequests()).toEqual([]);
     }
@@ -446,6 +519,22 @@ describe('Request Signatures', () => {
     ).rejects.toThrow('Add at least one signer.');
   });
 
+  test('checks the deadline before looking up or changing any signer', async () => {
+    replyData(readyDocument);
+    await expect(
+      requestSignatures.run(
+        context({
+          props: {
+            document: 'doc_1',
+            signers: [{ email: 'a@example.com' }],
+            expires_at: 'soon',
+          },
+        })
+      )
+    ).rejects.toThrow('Deadline must be a valid date and time');
+    expect(sentRequests().map(({ method }) => method)).toEqual(['GET']);
+  });
+
   test('checks every row before creating or changing any signer', async () => {
     const invalid = [
       {
@@ -502,11 +591,6 @@ describe('Request Signatures', () => {
       {
         signers: ['{"email":"a@example.com"}'],
         error: 'Signer 1 must be a set of fields',
-      },
-      {
-        signers: [{ email: 'a@example.com' }],
-        expires_at: 'soon',
-        error: 'Deadline must be a valid date and time',
       },
       {
         signers: [{ email: 'a@example.com' }],
