@@ -213,6 +213,52 @@ describe('Create Document from Template', () => {
     }
   );
 
+  test('sends a checked editor field and hidden signers', async () => {
+    replyData([apiTemplate]);
+    replyData([apiSigner]);
+    replyData(apiDocument);
+    await createDocumentFromTemplate.run(
+      context({
+        props: {
+          template: 'tpl_1',
+          signers: { email_role_client: apiSigner.email },
+          editor_fields: { field_fld_company: true },
+          hide_signers: true,
+          hide_signer_count: true,
+        },
+      })
+    );
+    expect(sentRequests().at(-1)?.body).toMatchObject({
+      editor_fields: [{ field_id: 'fld_company', value: true }],
+      hide_signers: true,
+      hide_signer_count: true,
+    });
+  });
+
+  test('refuses hidden signers with a digital certificate', async () => {
+    replyData([
+      {
+        ...apiTemplate,
+        pages: [{ fields: [apiTemplate.pages[0].fields[0]] }],
+      },
+    ]);
+    await expect(
+      createDocumentFromTemplate.run(
+        context({
+          props: {
+            template: 'tpl_1',
+            signers: {
+              email_role_client: apiSigner.email,
+              verification_role_client: 'certificate_email',
+            },
+            hide_signers: true,
+          },
+        })
+      )
+    ).rejects.toThrow('not available with digital certificate signers');
+    expect(sentRequests()).toHaveLength(1);
+  });
+
   test('rejects fields outside the editor role before changing signers', async () => {
     replyData([apiTemplate]);
     replyData([]);
@@ -441,6 +487,13 @@ describe('Create Document from Template', () => {
     [{ tags: ['x'.repeat(65)] }, 'tag names'],
     [{ idempotency_key: 'a\nb' }, 'idempotency key'],
     [{ require_signature_image: 'true' }, 'Signature Image'],
+    [
+      {
+        signers: { email_role_client: apiSigner.email },
+        hide_signer_count: true,
+      },
+      'requires Hide Signers',
+    ],
     [
       {
         signers: {

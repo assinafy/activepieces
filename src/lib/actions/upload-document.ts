@@ -6,6 +6,7 @@ import { assinafyApi } from '../common/client';
 import { assinafyConstants } from '../common/constants';
 import { ApiDocument, assinafyFormat } from '../common/format';
 import { assinafyProps } from '../common/props';
+import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 function uploadFileName({
@@ -43,7 +44,7 @@ export const uploadDocument = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Upload a PDF, DOC, DOCX or ODT file (up to 25 MB) to the Assinafy workspace as the first step before Request Signatures; to generate a document from a saved template use Create Document from Template instead. Each call creates a new document, so retries create duplicates.',
+      'Upload a PDF, DOC, DOCX or ODT file (up to 25 MB) to the Assinafy workspace as the first step before Request Signatures; to generate a document from a saved template use Create Document from Template instead. Each call creates a new document unless it repeats an idempotency key.',
     idempotent: false,
   },
   outputSchema: assinafyOutputSchemas.document,
@@ -55,6 +56,7 @@ export const uploadDocument = createAction({
       required: true,
     }),
     team_id: assinafyProps.team,
+    idempotency_key: assinafyProps.idempotencyKey,
     name: Property.ShortText({
       displayName: 'Document Name',
       description:
@@ -72,6 +74,9 @@ export const uploadDocument = createAction({
         `The file is ${megabytes} MB. Assinafy accepts files up to 25 MB.`
       );
     }
+    const idempotencyKey = assinafyValues.idempotencyKey(
+      propsValue.idempotency_key
+    );
     const client = assinafyApi.forAuth(auth);
     const fileName = uploadFileName({ file, name });
     const form = new FormData();
@@ -85,6 +90,7 @@ export const uploadDocument = createAction({
       form.append('team_id', propsValue.team_id.trim());
     const document = await client.request<ApiDocument>({
       method: HttpMethod.POST,
+      idempotencyKey,
       path: await client.accountPath('/documents'),
       body: form,
     });

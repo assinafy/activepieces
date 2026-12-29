@@ -3,7 +3,9 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { assinafyAuth } from '../auth';
 import { assinafyApi } from '../common/client';
 import { ApiSigner, assinafyFormat } from '../common/format';
+import { assinafyProps } from '../common/props';
 import { assinafySigners } from '../common/signers';
+import { assinafyValues } from '../common/values';
 import { assinafyOutputSchemas } from '../output-schemas';
 
 export const createSigner = createAction({
@@ -45,15 +47,20 @@ export const createSigner = createAction({
       required: false,
       placeholder: '390.533.447-05',
     }),
+    idempotency_key: assinafyProps.idempotencyKey,
   },
   async run({ auth, propsValue }) {
     if (!propsValue.full_name?.trim()) {
       throw new Error('Full Name is required to create a signer.');
     }
     const body = assinafySigners.contactFields(propsValue);
+    const idempotencyKey = assinafyValues.idempotencyKey(
+      propsValue.idempotency_key
+    );
     const client = assinafyApi.forAuth(auth);
     const signer = await client.request<ApiSigner>({
       method: HttpMethod.POST,
+      idempotencyKey,
       path: await client.accountPath('/signers'),
       body,
     });

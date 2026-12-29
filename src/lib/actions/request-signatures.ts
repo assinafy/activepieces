@@ -201,6 +201,8 @@ export const requestSignatures = createAction({
       advanced: true,
     }),
     require_signature_image: assinafyProps.requireSignatureImage,
+    hide_signers: assinafyProps.hideSigners,
+    hide_signer_count: assinafyProps.hideSignerCount,
     reminder: Property.StaticDropdown({
       displayName: 'Automatic Email Reminders',
       description:
@@ -292,6 +294,14 @@ export const requestSignatures = createAction({
     );
     assinafySigners.validateContacts([...signerRequests, ...copyRequests]);
     assinafySigners.validateSigningOrder(signerRequests);
+    assinafySigners.validateHiddenSigners({
+      hideSigners: propsValue.hide_signers,
+      hideSignerCount: propsValue.hide_signer_count,
+      verificationMethods: signerRequests.map(
+        (request) =>
+          assinafySigners.assignmentFields(request).verification_method
+      ),
+    });
     const client = assinafyApi.forAuth(auth);
     const document = await assinafyDocuments.waitUntilProcessed({
       client,
@@ -346,6 +356,8 @@ export const requestSignatures = createAction({
         max_total_credits: propsValue.max_total_credits,
         require_scroll_to_end: scroll,
         require_signature_image: signatureImage,
+        hide_signers: propsValue.hide_signers,
+        hide_signer_count: propsValue.hide_signer_count,
         signers: signers.flatMap(({ request, signer }) => {
           const entry = {
             id: signer.id,

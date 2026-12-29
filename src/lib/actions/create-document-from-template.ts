@@ -205,7 +205,7 @@ export const createDocumentFromTemplate = createAction({
       auth: assinafyAuth,
       displayName: 'Template Fields',
       description:
-        'Fill in every editor field before sending. These values are written into the document and are shown only for templates with editor fields.',
+        'Fill in every editor field before sending. These values are written into the document and are shown only for templates with editor fields. For a checkbox field, map a boolean true.',
       required: false,
       refreshers: ['template'],
       props: async ({ auth, template }): Promise<InputPropertyMap> => {
@@ -225,6 +225,8 @@ export const createDocumentFromTemplate = createAction({
     max_total_credits: assinafyProps.maxTotalCredits,
     team_id: assinafyProps.team,
     require_signature_image: assinafyProps.requireSignatureImage,
+    hide_signers: assinafyProps.hideSigners,
+    hide_signer_count: assinafyProps.hideSignerCount,
     document_name: Property.ShortText({
       displayName: 'Document Name',
       description:
@@ -356,9 +358,17 @@ export const createDocumentFromTemplate = createAction({
         'Place a field for every signing role in the template before sending.'
       );
     }
+    const signerFields = requests.map(assinafySigners.assignmentFields);
     assinafySigners.validateAssignmentMethod({
       method: hasPlacedFields ? 'collect' : 'virtual',
-      signers: requests.map(assinafySigners.assignmentFields),
+      signers: signerFields,
+    });
+    assinafySigners.validateHiddenSigners({
+      hideSigners: propsValue.hide_signers,
+      hideSignerCount: propsValue.hide_signer_count,
+      verificationMethods: signerFields.map(
+        ({ verification_method }) => verification_method
+      ),
     });
 
     const fieldValues = propsValue.editor_fields ?? {};
@@ -366,7 +376,10 @@ export const createDocumentFromTemplate = createAction({
       .filter((key) => key.startsWith('field_'))
       .map((key) => ({
         field_id: key.slice('field_'.length),
-        value: assinafyValues.readText({ record: fieldValues, key }),
+        value:
+          fieldValues[key] === true
+            ? true
+            : assinafyValues.readText({ record: fieldValues, key }),
       }))
       .filter((field) => field.value !== undefined);
     const expiresAt = assinafyValues.toIsoDate({
@@ -399,16 +412,18 @@ export const createDocumentFromTemplate = createAction({
         `/templates/${encodedTemplateId}/documents`
       ),
       body: assinafyValues.compact({
-        signers: resolved.map(({ request, signer }, index) => ({
+        signers: resolved.map(({ signer }, index) => ({
           role_id: roles[index].id,
           id: signer.id,
-          ...assinafySigners.assignmentFields(request),
+          ...signerFields[index],
         })),
         editor_fields: editorFields,
         name: propsValue.document_name?.trim(),
         team_id: teamId,
         max_total_credits: propsValue.max_total_credits,
         require_signature_image: signatureImage,
+        hide_signers: propsValue.hide_signers,
+        hide_signer_count: propsValue.hide_signer_count,
         message: propsValue.message?.trim(),
         expires_at: expiresAt,
         tags,

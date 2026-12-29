@@ -62,6 +62,22 @@ describe('Upload Document', () => {
     expect(file.text).toContain('name="team_id"\r\n\r\nteam_1');
   });
 
+  test('sends the idempotency key and rejects an invalid one', async () => {
+    replyData(apiDocument);
+    await uploadDocument.run(
+      context({ props: { file: pdf(), idempotency_key: 'Key-1' } })
+    );
+    expect(sentRequests()[0].headers).toMatchObject({
+      'Idempotency-Key': 'Key-1',
+    });
+    await expect(
+      uploadDocument.run(
+        context({ props: { file: pdf(), idempotency_key: 'a\nb' } })
+      )
+    ).rejects.toThrow('idempotency key');
+    expect(sentRequests()).toHaveLength(1);
+  });
+
   test('uses the chosen name and adds the extension only when it is missing', async () => {
     replyData(apiDocument);
     await uploadDocument.run(

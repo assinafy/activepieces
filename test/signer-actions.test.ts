@@ -89,6 +89,16 @@ describe('Create Signer', () => {
     expect(sentRequests()).toHaveLength(1);
   });
 
+  test('sends the idempotency key', async () => {
+    replyData(apiSigner);
+    await createSigner.run(
+      context({ props: { full_name: 'Maria Silva', idempotency_key: 'Key-1' } })
+    );
+    expect(sentRequests()[0].headers).toMatchObject({
+      'Idempotency-Key': 'Key-1',
+    });
+  });
+
   test('checks the CPF/CNPJ before creating anything', async () => {
     await expect(
       createSigner.run(
@@ -119,6 +129,23 @@ describe('Update Signer', () => {
       url: `${signersUrl}/sig_1`,
       body: { full_name: 'Maria S. Silva' },
     });
+  });
+
+  test.each([
+    [true, { email: 'new@example.com', cancel_previous_links: true }],
+    [false, { email: 'new@example.com' }],
+  ])('sends cancel_previous_links=%s', async (cancelLinks, body) => {
+    replyData(apiSigner);
+    await updateSigner.run(
+      context({
+        props: {
+          signer: 'sig_1',
+          email: 'new@example.com',
+          cancel_previous_links: cancelLinks,
+        },
+      })
+    );
+    expect(sentRequests()[0].body).toEqual(body);
   });
 
   test('refuses an empty update and an invalid CPF/CNPJ', async () => {

@@ -177,7 +177,7 @@ export const assinafyProps = {
   idempotencyKey: Property.ShortText({
     displayName: 'Idempotency Key',
     description:
-      'Map a unique key for each new send. Reuse it only to retry that same send after a lost response.',
+      'Map a unique key for each new request. Reuse it only to retry that same request after a lost response.',
     required: false,
     advanced: true,
   }),
@@ -206,6 +206,20 @@ export const assinafyProps = {
     displayName: 'Require Signature Image',
     description:
       'Require each signer to have a signature image before signing. Digital certificate signers do not need one.',
+    required: false,
+    advanced: true,
+  }),
+  hideSigners: Property.Checkbox({
+    displayName: 'Hide Signers from Each Other',
+    description:
+      'On paid plans, signers do not see who else signs, approves or receives a copy. Not available with digital certificate signers.',
+    required: false,
+    advanced: true,
+  }),
+  hideSignerCount: Property.Checkbox({
+    displayName: 'Hide Signer Count',
+    description:
+      'Also hide how many people sign. Requires Hide Signers from Each Other.',
     required: false,
     advanced: true,
   }),

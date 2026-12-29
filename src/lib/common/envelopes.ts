@@ -24,6 +24,8 @@ const document = z.strictObject({
           z.strictObject({
             signer_id: id,
             field_id: id,
+            field_name: z.string().max(255).nullish(),
+            field_required: z.boolean().nullish(),
             display_settings: z.strictObject({
               left: z.number().min(0),
               top: z.number().min(0),
@@ -48,9 +50,11 @@ const schema = z.strictObject({
     .max(255)
     .refine((value) => !value.includes('<'), 'Use a name without <.'),
   message: z.string().nullable().optional(),
-  max_total_credits: z.number().min(0).optional(),
-  allow_handoff: z.boolean().optional(),
-  require_signature_image: z.boolean().nullable().optional(),
+  max_total_credits: z.number().min(0).nullish(),
+  allow_handoff: z.boolean().nullish(),
+  require_signature_image: z.boolean().nullish(),
+  hide_signers: z.boolean().nullish(),
+  hide_signer_count: z.boolean().nullish(),
   reminder: z.enum(['daily', 'weekly']).nullable().optional(),
   signers: z
     .array(

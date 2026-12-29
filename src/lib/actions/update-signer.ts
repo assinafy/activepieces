@@ -51,19 +51,31 @@ export const updateSigner = createAction({
       required: false,
       placeholder: '390.533.447-05',
     }),
+    cancel_previous_links: Property.Checkbox({
+      displayName: 'Cancel Previous Links',
+      description:
+        'When the email or WhatsApp number changes, stop the digital certificate and biometric signing links already sent to the old contact. Use Resend Signature Request to deliver new ones.',
+      required: false,
+      advanced: true,
+    }),
   },
   async run({ auth, propsValue }) {
     const changes = assinafySigners.contactFields(propsValue);
     if (Object.keys(changes).length === 0) {
       throw new Error('Fill in at least one field to update.');
     }
+    const cancelLinks = propsValue.cancel_previous_links;
+    assinafyValues.validateBoolean({
+      value: cancelLinks,
+      label: 'Cancel Previous Links',
+    });
     const client = assinafyApi.forAuth(auth);
     const signer = await client.request<ApiSigner>({
       method: HttpMethod.PUT,
       path: await client.accountPath(
         `/signers/${assinafyValues.encodeId(propsValue.signer, 'Signer')}`
       ),
-      body: changes,
+      body: cancelLinks ? { ...changes, cancel_previous_links: true } : changes,
     });
     return assinafyFormat.signer(signer);
   },

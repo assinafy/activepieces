@@ -26,7 +26,7 @@ export const findDocuments = createAction({
     search: Property.ShortText({
       displayName: 'Search',
       description:
-        'Part of the document name, signer name or signer email, e.g. "contract" or "maria@example.com". Leave empty to list all documents.',
+        'Part of the document name, signer name or signer email, or a complete signer CPF/CNPJ, e.g. "contract" or "maria@example.com". Leave empty to list all documents.',
       required: false,
       placeholder: 'contract',
     }),

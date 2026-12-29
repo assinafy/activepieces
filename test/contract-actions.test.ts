@@ -393,7 +393,7 @@ describe('contract input validation', () => {
 
   test.each([
     { term: 1 },
-    { term: 1, end_date: null, value: null },
+    { term: 1, end_date: null, value: null, updated_at: null },
     { term: 1, end_date: '', value: 0 },
     { end_date: '2028-02-29', value: 0, updated_at: updatedAt },
   ])('preserves a safe explicit renewal (%j)', async (renewal) => {

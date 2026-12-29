@@ -165,6 +165,26 @@ describe('Request Signatures', () => {
     });
   });
 
+  test('hides signers from each other and their number', async () => {
+    replyData(readyDocument);
+    replyData([apiSigner]);
+    replyData(apiAssignment);
+    await requestSignatures.run(
+      context({
+        props: {
+          document: 'doc_1',
+          signers: [{ email: apiSigner.email }],
+          hide_signers: true,
+          hide_signer_count: true,
+        },
+      })
+    );
+    expect(sentRequests().at(-1)?.body).toMatchObject({
+      hide_signers: true,
+      hide_signer_count: true,
+    });
+  });
+
   test('checks approvers against saved signers before updating missing phone numbers', async () => {
     replyData(readyDocument);
     replyData([apiSigner]);
@@ -253,6 +273,13 @@ describe('Request Signatures', () => {
     { reminder: false },
     { require_scroll_to_end: 'true' },
     { require_signature_image: 'true' },
+    { hide_signers: 'true' },
+    { hide_signers: true, hide_signer_count: 1 },
+    { hide_signer_count: true },
+    {
+      hide_signers: true,
+      signers: [{ email: apiSigner.email, verification: 'certificate_email' }],
+    },
     { idempotency_key: 'a\nb' },
     { signers: [{ email: apiSigner.email, verification: ['whatsapp'] }] },
     { signers: [{ email: apiSigner.email, second_sign_as: 'Party' }] },
@@ -284,7 +311,7 @@ describe('Request Signatures', () => {
           })
         )
       ).rejects.toThrow(
-        /reminders|Credits|capacity|Scrolling|Signature Image|idempotency|verification|approver|handoff/i
+        /Hide Signer|reminders|Credits|capacity|Scrolling|Signature Image|idempotency|verification|approver|handoff/i
       );
       expect(sentRequests()).toEqual([]);
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7
+
+- **Request Signatures**, **Create Document from Template** and **Create Envelope** can hide the signers from each other, and hide how many there are, with `hide_signers` and `hide_signer_count` on paid plans.
+- **Upload Document** and **Create Signer** accept an idempotency key, so a retry returns the original document or contact.
+- **Update Signer** can cancel certificate and biometric signing links already sent to the previous contact.
+- **Create Envelope** accepts `field_name` and `field_required` on placed fields, and null for `max_total_credits` and `allow_handoff`.
+- **Create Document from Template** sends a checked editor checkbox as `true`.
+- **Renew Contract** accepts a null `updated_at`.
+
 ## 0.3.6
 
 - Add Require Signature Image to Request Signatures, Create Document from Template and Create Envelope.

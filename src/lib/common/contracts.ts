@@ -110,7 +110,7 @@ const renewal = z
       .optional(),
     value: amount.nullable().optional(),
     term: z.number().int().min(1).optional(),
-    updated_at: timestamp.optional(),
+    updated_at: timestamp.nullable().optional(),
   })
   .refine(
     (value) => Boolean(value.end_date || value.term),

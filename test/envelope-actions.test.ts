@@ -347,6 +347,44 @@ test.each([403, 409, 429])(
 );
 
 describe('envelope preflight', () => {
+  test('keeps nullable options and the field settings of one document', () => {
+    const envelope = {
+      ...input,
+      allow_handoff: null,
+      max_total_credits: null,
+      hide_signers: true,
+      hide_signer_count: true,
+      documents: [
+        {
+          id: 'd1',
+          method: 'collect',
+          signer_ids: ['s1'],
+          entries: [
+            {
+              page_id: 'p1',
+              fields: [
+                {
+                  signer_id: 's1',
+                  field_id: 'f1',
+                  field_name: 'Cargo',
+                  field_required: false,
+                  display_settings: {
+                    left: 0,
+                    top: 0,
+                    width: 100,
+                    height: 20,
+                    fontSize: 12,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(assinafyEnvelopes.parse(envelope)).toEqual(envelope);
+  });
+
   test.each([
     null,
     {},
@@ -357,6 +395,7 @@ describe('envelope preflight', () => {
     { ...input, reminder: 'monthly' },
     { ...input, allow_handoff: 'false' },
     { ...input, require_signature_image: 'true' },
+    { ...input, hide_signers: 'true' },
     { ...input, signers: [{ id: 's1', sign_as: 'witness' }] },
     { ...input, extra: true },
     { ...input, signers: [{ id: 's1', step: 1 }] },

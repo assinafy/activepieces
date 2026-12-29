@@ -202,6 +202,35 @@ function validateAssignmentMethod({
   }
 }
 
+function validateHiddenSigners({
+  hideSigners,
+  hideSignerCount,
+  verificationMethods,
+}: {
+  hideSigners: unknown;
+  hideSignerCount: unknown;
+  verificationMethods: unknown[];
+}): void {
+  assinafyValues.validateBoolean({
+    value: hideSigners,
+    label: 'Hide Signers from Each Other',
+  });
+  assinafyValues.validateBoolean({
+    value: hideSignerCount,
+    label: 'Hide Signer Count',
+  });
+  if (hideSignerCount && !hideSigners) {
+    throw new Error(
+      'Hide Signer Count requires Hide Signers from Each Other. Turn on both.'
+    );
+  }
+  if (hideSigners && verificationMethods.includes('DigitalCertificate')) {
+    throw new Error(
+      'Hide Signers from Each Other is not available with digital certificate signers.'
+    );
+  }
+}
+
 async function findSigner({
   client,
   signersPath,
@@ -417,6 +446,7 @@ export const assinafySigners = {
   resolveAll,
   validateAssignmentMethod,
   validateContacts,
+  validateHiddenSigners,
   validateSigningOrder,
 };
 
