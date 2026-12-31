@@ -443,7 +443,7 @@ describe('resolve', () => {
     ).toHaveLength(4);
   });
 
-  test('gives up after 250 candidates', async () => {
+  test('finds a matching signer after 250 candidates', async () => {
     for (let page = 1; page <= 5; page++) {
       replyData(
         Array.from({ length: 50 }, (_, index) => ({
@@ -453,13 +453,23 @@ describe('resolve', () => {
         }))
       );
     }
-    replyData({ ...apiSigner, id: 'created' });
+    replyData([
+      {
+        ...apiSigner,
+        id: 'found',
+        email: null,
+        whatsapp_phone_number: '+5548999990000',
+      },
+    ]);
     await expect(
       resolve({ fullName: 'Maria Silva', whatsapp: '+5548999990000' })
-    ).resolves.toMatchObject({ id: 'created' });
+    ).resolves.toMatchObject({ id: 'found' });
     expect(
       sentRequests().filter((sent) => sent.method === HttpMethod.GET)
-    ).toHaveLength(5);
+    ).toHaveLength(6);
+    expect(
+      sentRequests().filter((sent) => sent.method === HttpMethod.POST)
+    ).toHaveLength(0);
   });
 
   test('reuses a signer that another run created at the same moment', async () => {

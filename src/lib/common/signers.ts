@@ -262,7 +262,7 @@ async function findSigner({
       path: signersPath,
       queryParams: { search },
     },
-    maxItems: MAX_SEARCH_RESULTS,
+    maxItems: Number.MAX_SAFE_INTEGER,
     until: matches,
   });
   return candidates.find(matches);
@@ -436,8 +436,6 @@ function assignmentFields(request: SignerRequest) {
     }),
   };
 }
-
-const MAX_SEARCH_RESULTS = 250;
 
 export const assinafySigners = {
   assignmentFields,

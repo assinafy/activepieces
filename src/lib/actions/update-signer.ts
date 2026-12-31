@@ -69,6 +69,14 @@ export const updateSigner = createAction({
       value: cancelLinks,
       label: 'Cancel Previous Links',
     });
+    if (
+      cancelLinks &&
+      !('email' in changes || 'whatsapp_phone_number' in changes)
+    ) {
+      throw new Error(
+        'Cancel Previous Links requires Email or WhatsApp Number.'
+      );
+    }
     const client = assinafyApi.forAuth(auth);
     const signer = await client.request<ApiSigner>({
       method: HttpMethod.PUT,

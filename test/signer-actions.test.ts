@@ -159,4 +159,21 @@ describe('Update Signer', () => {
     ).rejects.toThrow('A CPF has 11 digits');
     expect(sentRequests()).toHaveLength(0);
   });
+
+  test('requires a contact update before cancelling previous links', async () => {
+    await expect(
+      updateSigner.run(
+        context({
+          props: {
+            signer: 'sig_1',
+            full_name: 'Maria Silva',
+            cancel_previous_links: true,
+          },
+        })
+      )
+    ).rejects.toThrow(
+      'Cancel Previous Links requires Email or WhatsApp Number.'
+    );
+    expect(sentRequests()).toHaveLength(0);
+  });
 });

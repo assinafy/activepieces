@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8
+
+- Reuse an existing WhatsApp signer even when a common-name search spans more than five pages.
+- Require an email or WhatsApp input when cancelling a signer's previous signing links.
+
 ## 0.3.7
 
 - **Request Signatures**, **Create Document from Template** and **Create Envelope** can hide the signers from each other, and hide how many there are, with `hide_signers` and `hide_signer_count` on paid plans.
